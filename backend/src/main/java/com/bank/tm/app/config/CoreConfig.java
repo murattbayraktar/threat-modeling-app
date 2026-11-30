@@ -1,10 +1,6 @@
 package com.bank.tm.app.config;
 
 import com.bank.tm.app.parsing.PdfBoxParser;
-import com.bank.tm.core.ingestion.IngestionStore;
-import com.bank.tm.core.ingestion.ReviewIngestionService;
-import com.bank.tm.core.ingestion.UploadGuard;
-import com.bank.tm.core.pipeline.DocumentStorage;
 import com.bank.tm.core.risk.RiskRule;
 import com.bank.tm.core.rules.Operator;
 import com.bank.tm.core.service.ReviewService;
@@ -13,7 +9,6 @@ import com.bank.tm.core.service.TmSettings;
 import com.bank.tm.core.settings.EndpointPolicy;
 import com.bank.tm.core.settings.SecretCipher;
 import com.bank.tm.core.settings.SystemSettings;
-import com.bank.tm.core.store.JdbcIngestionStore;
 import com.bank.tm.core.store.JdbcReviewStore;
 import com.bank.tm.core.store.ReviewStore;
 import org.springframework.beans.factory.ObjectProvider;
@@ -92,24 +87,6 @@ public class CoreConfig {
 
     private static String nz(String s) {
         return s == null ? "" : s;
-    }
-
-    @Bean
-    public IngestionStore ingestionStore(DataSource dataSource, TmProperties props) {
-        return new JdbcIngestionStore(dataSource, props.db().dialect());
-    }
-
-    /** Geçmiş review toplu yükleme: dosyalar {data-dir}/ingestion altında saklanır, sınırlar tm.ingestion.* ile ayarlanır. */
-    @Bean
-    public ReviewIngestionService reviewIngestionService(IngestionStore ingestionStore, TmProperties props) {
-        UploadGuard.Limits d = UploadGuard.Limits.defaults();
-        TmProperties.Ingestion i = props.ingestion();
-        UploadGuard.Limits limits = i == null ? d : new UploadGuard.Limits(
-                i.maxFileMb() > 0 ? i.maxFileMb() * 1024L * 1024L : d.maxFileBytes(),
-                i.maxZipEntries() > 0 ? i.maxZipEntries() : d.maxZipEntries(),
-                i.maxZipTotalMb() > 0 ? i.maxZipTotalMb() * 1024L * 1024L : d.maxZipTotalBytes());
-        return new ReviewIngestionService(ingestionStore,
-                new DocumentStorage(Path.of(props.dataDir()).resolve("ingestion").toAbsolutePath()), new UploadGuard(limits));
     }
 
     @Bean

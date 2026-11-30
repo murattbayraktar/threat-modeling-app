@@ -16,8 +16,7 @@ public record TmProperties(
         Llm llm,
         Embedding embedding,
         BrowserLlm browserLlm,
-        Security security,
-        Ingestion ingestion) {
+        Security security) {
 
     public record Db(String dialect) {
     }
@@ -45,12 +44,5 @@ public record TmProperties(
      */
     public record Security(String settingsEncryptionKey, Boolean blockPublicEndpoints, List<String> internalHostSuffixes,
                            List<String> settingsAdmins) {
-    }
-
-    /**
-     * Geçmiş review yükleme sınırları (UploadGuard). Boş veya 0 verilen değer varsayılanı kullanır:
-     * dosya başına 25 MB, ZIP'te en çok 500 dosya, ZIP açılmış toplam 200 MB.
-     */
-    public record Ingestion(int maxFileMb, int maxZipEntries, int maxZipTotalMb) {
     }
 }

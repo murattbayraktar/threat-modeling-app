@@ -200,46 +200,9 @@ Kalıcılık saf JDBC ve standart SQL'dir (UPSERT yok). Veritabanına özgü kı
 | `GET /api/knowledge/search`, `/sources`, `POST /reload` | LLM'siz bilgi tabanı araması |
 | `GET /api/rules`, `POST /api/rules/reload`, `GET /api/metrics`, `GET /api/meta` | Kurallar, metrikler, sabitler |
 | `GET/PUT /api/settings`, `POST /api/settings/test?target=llm\|embedding`, `POST /api/settings/models?task=`, `POST /api/settings/reset`, `GET /api/settings/history` | Sistem parametreleri |
-| `POST /api/ingestion/review-batches` | Geçmiş review'ların toplu yüklenmesi (çok parçalı: `meta` JSON + `files`, ZIP olabilir) |
-| `POST /api/ingestion/precheck` | İstemcide hesaplanan SHA-256 ile tekrar ön kontrolü (dosya gönderilmez) |
-| `GET /api/ingestion/jobs`, `…/jobs/{id}`, `…/jobs/{id}/events` | İthalat işleri, dosya durumları ve denetim izi |
-| `GET /api/ingestion/files?status=`, `…/files/{id}` | Duruma göre dosya listesi ve dosya ayrıntısı |
 
 Kullanıcı Faz 1'de `X-User` başlığından okunur (arayüzde sol alttaki alan). Kurumsal SSO'da
 `app/web/CurrentUser` doğrulanmış kimliği dönecek şekilde değiştirilir.
-
-## Geçmiş review ithalatı (yükleme)
-
-Bankaya özel geçmiş review'ların bilgi tabanına girişinin ilk adımı (`docs`: bilgi-tabani-ithalat-plani Akış 1,
-adım 1-2). `core/ingestion` paketi, yalnızca **yükleme ve kabul** kısmını yapar; ayrıştırma, yapılandırma,
-maskeleme, analist doğrulaması ve indeksleme sonraki adımlardır ve durumu `ReviewIngestionService.transition`
-ile ilerletir.
-
-- **Güvenlik kapısı (`UploadGuard`):** uzantı izin listesi (docx, xlsx, pdf, png, jpg, md, txt, zip), boyut, içerik
-  imzası, makro (`vbaProject.bin`, `.docm/.xlsm`) ve parola korumalı Office/PDF reddi, zip bomb denetimi,
-  PDF'te etkin içerik uyarısı. ZIP'ler `ZipExpander` ile açılır: dosya sayısı ve açılmış boyut sınırı, `../` ve
-  mutlak yol, iç içe arşiv, `__MACOSX`/`.DS_Store` ayıklama. Bu kapı bankanın antivirüs/CDR taramasının yerine
-  geçmez, onunla birlikte kullanılmalıdır.
-- **Üst veri:** `meta` alanındaki `defaults` tüm dosyalara, `files[ad]` yalnızca o dosyaya uygulanır (boş alanlar
-  varsayılandan dolar). Zorunlu: proje kodu, proje adı, proje türü, veri sınıfı. `ragAllowed` boşsa **hayır**
-  sayılır; `evalHoldout: true` ise `ragAllowed` ne yazılırsa yazılsın kapalıdır.
-- **Tekrar tespiti:** SHA-256. Aynı içerik daha önce yüklenmişse yeni kayıt `DUPLICATE` olur ve dosya saklanmaz.
-  Başarısız, reddedilmiş veya tekrar işaretli kayıtlar içeriği "sahiplenmez"; dosya yeniden yüklenebilir.
-- **Durum modeli:** `UPLOADED → PARSED → STRUCTURED → MASKED → VERIFIED → INDEXED`; ayrıca `WAITING`, `FAILED`,
-  `REJECTED`, `DUPLICATE`. Geçersiz geçiş 409 döner. Değerlendirme setindeki veya RAG izni olmayan review
-  `INDEXED` olamaz (değerlendirme seti sızıntı kapısı).
-- **Saklama:** dosyalar `{tm.data-dir}/ingestion/{iş}/…` altında; tablolar `ingestion_job`, `ingestion_file`,
-  `ingestion_event` (`db/schema-{dialect}-v3-ingestion.sql`, açılışta yoksa kendiliğinden oluşur).
-- **Sınırlar:** `tm.ingestion.*` (`max-file-mb`, `max-zip-entries`, `max-zip-total-mb`). Çok parçalı yükleme
-  sınırı ayrıca `spring.servlet.multipart.*` ile belirlenir.
-
-Örnek (curl):
-
-```bash
-curl -F 'meta={"note":"pilot","defaults":{"projectCode":"PRJ-1","projectName":"Kurumsal Talimat API","projectType":"web","dataClassification":"Gizli","ragAllowed":true,"evalHoldout":false},"files":{}}' \
-     -F 'files=@review1.docx' -F 'files=@arsiv.zip' -H 'X-User: murat' \
-     http://localhost:8080/api/ingestion/review-batches
-```
 
 ## Testler
 
@@ -251,8 +214,6 @@ cd backend && mvn test
   tarayıcı modu, geçersiz çıktının düzeltme istemiyle tekrarı, modele dönüş).
 - `JdbcStoreSqliteTest`: aynı akış gerçek SQLite dosyasıyla.
 - `ApplicationSmokeTest`: Spring bağlamı ve temel REST uçları.
-- İthalat: `UploadGuardTest`, `ReviewIngestionServiceTest` (çekirdek), `JdbcIngestionStoreSqliteTest` (SQLite),
-  `IngestionApiTest` (REST).
 
 Örnek projelerde mock LLM ile beklenen tehditlerin tamamı yakalanır (recall 1.0). Bu, akışın ve kuralların
 doğru bağlandığını gösterir; gerçek dokümanlarda kalite, gerçek LLM ve değerlendirme setiyle ölçülmelidir.
@@ -261,7 +222,6 @@ doğru bağlandığını gösterir; gerçek dokümanlarda kalite, gerçek LLM ve
 
 - Mock LLM yalnızca deneme içindir; gerçek kalite kurum içi model ile ölçülmelidir.
 - Kontrol kataloğu ve geçmiş incelemeler örnektir.
-- Geçmiş review ithalatının yalnızca yükleme adımı vardır; ayrıştırma, maskeleme, doğrulama ve indeksleme sonraki adımlardır.
 - Proje sahibi portalı, Jira/GRC entegrasyonu ve dış standart eşleme tabloları Faz 2–3 kapsamındadır.
 - Kimlik doğrulama başlık tabanlıdır; canlı kullanım öncesi SSO ve rol bazlı yetki eklenmelidir.
 - Örnek risk eşikleri kurum metodolojisine göre güncellenmelidir.
