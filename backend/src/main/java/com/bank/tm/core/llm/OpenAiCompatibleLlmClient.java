@@ -64,12 +64,23 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
             case JSON_OBJECT -> body.put("response_format", Map.of("type", "json_object"));
             case NONE -> { }
         }
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl + "/chat/completions"))
-                .timeout(timeout)
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(Json.write(body)));
-        if (apiKey != null && !apiKey.isBlank()) b.header("Authorization", "Bearer " + apiKey);
-        HttpResponse<String> res = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> res = post(body);
+        // Reasoning modelleri (gpt-5, o-serisi) temperature için yalnızca varsayılanı, max_tokens yerine
+        // max_completion_tokens'ı kabul eder. Uç nokta bunu belirtirse parametreyi uyarlayıp yeniden dener.
+        for (int i = 0; i < 2 && res.statusCode() == 400; i++) {
+            String err = res.body();
+            boolean changed = false;
+            if (body.containsKey("temperature") && err.contains("'temperature'")) {
+                body.remove("temperature");
+                changed = true;
+            }
+            if (body.containsKey("max_tokens") && err.contains("max_completion_tokens")) {
+                body.put("max_completion_tokens", body.remove("max_tokens"));
+                changed = true;
+            }
+            if (!changed) break;
+            res = post(body);
+        }
         if (res.statusCode() / 100 != 2) {
             throw new IllegalStateException("LLM uç noktası " + res.statusCode() + " döndü: "
                     + res.body().substring(0, Math.min(500, res.body().length())));
@@ -78,5 +89,14 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
         String content = json.path("choices").path(0).path("message").path("content").asText(null);
         if (content == null) throw new IllegalStateException("Yanıtta choices[0].message.content yok");
         return new LlmResponse(content, json.path("model").asText(model), System.currentTimeMillis() - start);
+    }
+
+    private HttpResponse<String> post(Map<String, Object> body) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl + "/chat/completions"))
+                .timeout(timeout)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(Json.write(body)));
+        if (apiKey != null && !apiKey.isBlank()) b.header("Authorization", "Bearer " + apiKey);
+        return http.send(b.build(), HttpResponse.BodyHandlers.ofString());
     }
 }

@@ -22,6 +22,10 @@ public final class ModelCatalog {
     public static List<String> fetch(String baseUrl, String apiKey) throws Exception {
         String base = baseUrl.strip();
         if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        // Kullanıcı uç nokta yolunu da yapıştırmış olabilir (…/v1/responses, …/v1/chat/completions).
+        for (String suffix : new String[] {"/chat/completions", "/responses", "/models"}) {
+            if (base.endsWith(suffix)) base = base.substring(0, base.length() - suffix.length());
+        }
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + "/models")).timeout(Duration.ofSeconds(20)).GET();
         if (apiKey != null && !apiKey.isBlank()) b.header("Authorization", "Bearer " + apiKey);
         HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
