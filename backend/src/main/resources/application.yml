@@ -71,6 +71,12 @@ tm:
     # Sistem parametrelerini değiştirebilecek kullanıcılar (X-User / SSO kimliği). Boş liste = herkes (yalnızca geliştirme).
     settings-admins: []
 
+  ingestion:
+    # Geçmiş review yükleme sınırları (0 veya boş: varsayılan). Çok parçalı yükleme sınırı spring.servlet.multipart ile ayrıca belirlenir.
+    max-file-mb: 25
+    max-zip-entries: 500
+    max-zip-total-mb: 200
+
 logging:
   level:
     com.bank.tm: INFO
