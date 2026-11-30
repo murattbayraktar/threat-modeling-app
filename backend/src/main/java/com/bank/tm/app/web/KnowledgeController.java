@@ -1,11 +1,13 @@
 package com.bank.tm.app.web;
 
+import com.bank.tm.app.config.TmProperties;
 import com.bank.tm.core.rag.RetrievedChunk;
 import com.bank.tm.core.rag.Retriever;
 import com.bank.tm.core.service.TmCore;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -20,9 +22,44 @@ import java.util.Set;
 public class KnowledgeController {
 
     private final TmCore core;
+    private final List<String> admins;
 
-    public KnowledgeController(TmCore core) {
+    public KnowledgeController(TmCore core, TmProperties props) {
         this.core = core;
+        this.admins = props.security() == null || props.security().settingsAdmins() == null ? List.of() : props.security().settingsAdmins();
+    }
+
+    private void requireAdmin(String header) {
+        String user = CurrentUser.of(header);
+        if (!admins.isEmpty() && !admins.contains(user)) throw new ForbiddenException("Bilgi tabanı yönetimi için yetkiniz yok (" + user + ")");
+    }
+
+    /** Global ham dosyaların yüklenme/zenginleştirme durumu. */
+    @GetMapping("/global/status")
+    public Map<String, Object> globalStatus() {
+        if (core.globalSeed == null) return Map.of("enabled", false);
+        Map<String, Object> m = new LinkedHashMap<>(core.globalSeed.status());
+        m.put("enabled", true);
+        return m;
+    }
+
+    /** Ham dosyaları yeniden tarar (değişenleri normalize eder); enrich=true ise ardından zenginleştirir. */
+    @PostMapping("/global/seed")
+    public Map<String, Object> globalSeed(@RequestParam(value = "enrich", defaultValue = "true") boolean enrich,
+                                          @RequestHeader(value = "X-User", required = false) String user) {
+        requireAdmin(user);
+        if (core.globalSeed == null) throw new IllegalStateException("Global yükleme bu ortamda tanımlı değil");
+        core.globalSeed.start(enrich);
+        return globalStatus();
+    }
+
+    /** Yalnızca zenginleştirme (bekleyen kayıtlar). */
+    @PostMapping("/global/enrich")
+    public Map<String, Object> globalEnrich(@RequestHeader(value = "X-User", required = false) String user) {
+        requireAdmin(user);
+        if (core.globalSeed == null) throw new IllegalStateException("Global yükleme bu ortamda tanımlı değil");
+        core.globalSeed.startEnrich();
+        return globalStatus();
     }
 
     @GetMapping("/sources")
@@ -30,6 +67,7 @@ public class KnowledgeController {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("mode", core.retriever.mode());
         m.put("counts", core.knowledgeBase.countsBySource());
+        m.put("scopes", core.knowledgeBase.countsByScope());
         m.put("total", core.knowledgeBase.all().size());
         m.put("warnings", core.knowledgeBase.loadWarnings());
         return m;

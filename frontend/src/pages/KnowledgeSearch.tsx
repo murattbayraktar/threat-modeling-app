@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { RetrievedChunk } from '../api/types';
+import type { GlobalSeedStatus, KnowledgeInfo, RetrievedChunk } from '../api/types';
 import { SOURCE_LABEL } from '../lib/labels';
 
 /** Bilgi tabanında arama: RAG'in getirme katmanı LLM'e gitmeden doğrudan kullanılabilir. */
 export default function KnowledgeSearch() {
-  const [info, setInfo] = useState<{ mode: string; counts: Record<string, number>; total: number; warnings: string[] } | null>(null);
+  const [info, setInfo] = useState<KnowledgeInfo | null>(null);
+  const [seed, setSeed] = useState<GlobalSeedStatus | null>(null);
   const [q, setQ] = useState('servisler arası kimlik doğrulama');
   const [sources, setSources] = useState<string[]>([]);
   const [tags, setTags] = useState('');
@@ -14,7 +15,27 @@ export default function KnowledgeSearch() {
 
   useEffect(() => {
     api.knowledgeSources().then(setInfo);
+    api.globalSeedStatus().then(setSeed).catch(() => undefined);
   }, []);
+
+  // Arka plan yüklemesi sürerken durumu ve sayıları tazele.
+  useEffect(() => {
+    if (!seed?.running) return;
+    const t = setInterval(() => {
+      api.globalSeedStatus().then(setSeed).catch(() => undefined);
+      api.knowledgeSources().then(setInfo).catch(() => undefined);
+    }, 3000);
+    return () => clearInterval(t);
+  }, [seed?.running]);
+
+  async function startSeed() {
+    setError(null);
+    try {
+      setSeed(await api.globalSeedStart(true));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   async function search() {
     setError(null);
@@ -40,6 +61,21 @@ export default function KnowledgeSearch() {
             <span className="small muted">Arama modu: {info.mode} · {info.total} kayıt</span>
             <button className="btn small" onClick={() => api.reloadKnowledge().then(() => api.knowledgeSources().then(setInfo))}>Yeniden yükle</button>
           </div>
+        </div>
+      )}
+      {seed?.enabled && (
+        <div className="card row between">
+          <div className="stack" style={{ gap: 2 }}>
+            <strong>Global açık kaynaklar</strong>
+            <span className="small muted">
+              {seed.running
+                ? `${seed.phase === 'ENRICH' ? 'Zenginleştiriliyor' : 'Yükleniyor'}: ${seed.message ?? ''} (${seed.done ?? 0}/${seed.total ?? 0})`
+                : seed.message || (seed.finishedAt ? 'Son çalıştırma tamamlandı.' : 'Henüz çalıştırılmadı.')}
+              {info?.scopes && ` · Global: ${info.scopes.GLOBAL ?? 0}, Banka: ${info.scopes.BANK ?? 0}`}
+            </span>
+            {seed.errors?.map((m, i) => <span key={i} className="small" style={{ color: 'var(--danger, #b00020)' }}>{m}</span>)}
+          </div>
+          <button className="btn small" disabled={seed.running} onClick={startSeed}>Yeniden tara / zenginleştir</button>
         </div>
       )}
       <section className="card stack">

@@ -54,7 +54,7 @@ export const DATA_CLASS_LABEL: Record<string, string> = {
 };
 
 export const SOURCE_LABEL: Record<string, string> = {
-  STRIDE: 'STRIDE', OWASP_TOP10_2021: 'OWASP Top 10', OWASP_API_TOP10_2023: 'OWASP API Top 10', MITRE_ATTACK: 'MITRE ATT&CK',
+  STRIDE: 'STRIDE', OWASP_TOP10_2021: 'OWASP Top 10', OWASP_API_TOP10_2023: 'OWASP API Top 10', MITRE_ATTACK: 'MITRE ATT&CK', OWASP_LLM_TOP10: 'OWASP LLM Top 10',
   BANK_CONTROL: 'Banka kontrol kataloğu', PAST_REVIEW: 'Geçmiş inceleme',
 };
 

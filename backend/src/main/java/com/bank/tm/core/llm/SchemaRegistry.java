@@ -13,6 +13,8 @@ public final class SchemaRegistry {
 
     public static final String MODEL_EXTRACTION = "contracts/llm/model-extraction.output.schema.json";
     public static final String THREAT_GENERATION = "contracts/llm/threat-generation.output.schema.json";
+    public static final String KNOWLEDGE_ENRICHMENT = "contracts/llm/knowledge-enrichment.output.schema.json";
+    public static final String BANK_REVIEW_EXTRACTION = "contracts/llm/bank-review-extraction.output.schema.json";
     public static final String SYSTEM_MODEL = "contracts/system-model.schema.json";
 
     private SchemaRegistry() {

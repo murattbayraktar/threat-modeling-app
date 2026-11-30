@@ -20,6 +20,8 @@ public class Retriever {
     public record Query(String text, Set<String> boostTags, Set<String> sources, int limit, int maxPerSource) {
     }
 
+    private static final double BANK_BOOST = 1.15;
+
     private final KnowledgeBase kb;
     private final EmbeddingProvider embeddings;
     private volatile Bm25Index index;
@@ -69,7 +71,7 @@ public class Retriever {
             double base = vector == null ? lex : 0.6 * lex + 0.4 * vec;
             if (base <= 0) continue;
             long tagHits = c.tags().stream().map(Text::fold).filter(boost::contains).count();
-            double score = base * (1 + 0.25 * Math.min(tagHits, 2));
+            double score = base * (1 + 0.25 * Math.min(tagHits, 2)) * (c.isBank() ? BANK_BOOST : 1.0); // bankaya özel emsal hafif öne çıkar
             scored.add(new RetrievedChunk(c, round(score), round(lex), round(vec)));
         }
         scored.sort(Comparator.comparingDouble(RetrievedChunk::score).reversed());
