@@ -11,6 +11,7 @@ import TracePanel from '../components/TracePanel';
 import DocumentsPanel from '../components/DocumentsPanel';
 import CandidatesPanel from '../components/CandidatesPanel';
 import { STATUS_LABEL } from '../lib/labels';
+import { confirmDiscard, hasUnsaved } from '../lib/unsaved';
 
 type Tab = 'documents' | 'model' | 'candidates' | 'threats' | 'report' | 'trace';
 
@@ -47,7 +48,8 @@ export default function ReviewDetail() {
           setVersion((v) => v + 1);
         }
         // Akış yeni bir analist adımına geçtiyse ilgili sekmeyi aç
-        if (prev && prev.review.status !== d.review.status) setTab(defaultTab(d));
+        // Kaydedilmemiş düzenleme varken sekme kendiliğinden değiştirilmez
+        if (prev && prev.review.status !== d.review.status && !hasUnsaved()) setTab(defaultTab(d));
         return d;
       });
       setTab((t) => t ?? defaultTab(d));
@@ -104,7 +106,7 @@ export default function ReviewDetail() {
 
       <div className="tabs no-print" role="tablist">
         {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={'tab' + (tab === t.id ? ' active' : '')} onClick={() => setTab(t.id)}>
+          <button key={t.id} role="tab" aria-selected={tab === t.id} className={'tab' + (tab === t.id ? ' active' : '')} onClick={() => { if (t.id !== tab && confirmDiscard()) setTab(t.id); }}>
             {t.label}
             {t.id === 'threats' && detail.threats > 0 ? ` (${detail.threats})` : ''}
           </button>

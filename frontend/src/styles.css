@@ -231,6 +231,10 @@ details summary { cursor: pointer; }
 .chip-toggle.on { background: var(--brand); border-color: var(--brand); color: #fff; }
 
 .inspector { position: sticky; top: 16px; align-self: flex-start; }
+/* Tehdit detayı: liste kaydırılırken sabit kalır, uzunsa kendi içinde kayar; karar düğmeleri hep görünür */
+.threat-detail { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.threat-detail > * { flex-shrink: 0; }
+.threat-actions { position: sticky; bottom: -18px; z-index: 2; margin: 0 -18px; padding: 10px 18px; background: var(--card); border-top: 1px solid var(--line); }
 .insp { gap: 14px; border-top: 3px solid var(--brand); }
 .insp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .insp-title { font-size: 16px; overflow-wrap: anywhere; }
