@@ -64,6 +64,15 @@ public class LlmGateway {
     }
 
     public Outcome call(String reviewId, Stage stage, String callKey, LlmMode mode, LlmRequest request) {
+        return call(reviewId, stage, callKey, mode, request, null);
+    }
+
+    /**
+     * textOnly: istekte görsel varsa ve uç nokta içeriği reddederse bir kez bununla yeniden denenir
+     * (deneme hakkından düşmez).
+     */
+    public Outcome call(String reviewId, Stage stage, String callKey, LlmMode mode, LlmRequest request,
+                        LlmRequest textOnly) {
         List<LlmCall> previous = active(reviewId, stage, callKey);
         LlmCall last = previous.isEmpty() ? null : previous.get(previous.size() - 1);
         LlmRequest next = request;
@@ -105,10 +114,12 @@ public class LlmGateway {
             return new Deferred(pending);
         }
 
+        LlmRequest base = request;
+        int limit = maxAttempts;
         while (true) {
             LlmClient client = clientFor(next);
             LlmCall call = new LlmCall(Ids.uuid(), reviewId, stage, callKey, attempt, "server:" + client.name(),
-                    client.model(), LlmCallStatus.FAILED, next, null, List.of(), null, Clock.now(), null);
+                    client.model(), LlmCallStatus.FAILED, next.withoutImages(), null, List.of(), null, Clock.now(), null);
             try {
                 LlmResponse res = client.complete(next);
                 StructuredOutput.Result r = StructuredOutput.parse(res.text(), request.schema());
@@ -120,8 +131,8 @@ public class LlmGateway {
                 }
                 store.insertLlmCall(call.withResult(LlmCallStatus.INVALID, res.text(), res.model(), r.errors(),
                         res.durationMs(), Clock.now()));
-                next = request.withRepair(res.text(), r.errors());
-                if (attempt >= maxAttempts) {
+                next = base.withRepair(res.text(), r.errors());
+                if (attempt >= limit) {
                     throw new LlmFailure("LLM çıktısı şemaya uymadı: " + String.join("; ",
                             r.errors().subList(0, Math.min(3, r.errors().size()))));
                 }
@@ -130,7 +141,14 @@ public class LlmGateway {
             } catch (Exception e) {
                 store.insertLlmCall(call.withResult(LlmCallStatus.FAILED, null, null, List.of(String.valueOf(e.getMessage())),
                         null, Clock.now()));
-                if (attempt >= maxAttempts) throw new LlmFailure("LLM çağrısı başarısız: " + e.getMessage());
+                if (textOnly != null && !next.imageDataUrls().isEmpty()
+                        && e instanceof LlmHttpException http && http.rejectedContent()) {
+                    base = textOnly;
+                    next = textOnly;
+                    limit++;
+                } else if (attempt >= limit) {
+                    throw new LlmFailure("LLM çağrısı başarısız: " + e.getMessage());
+                }
             }
             attempt++;
         }

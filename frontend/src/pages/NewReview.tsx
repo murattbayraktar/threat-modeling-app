@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { LlmMode, Sample } from '../api/types';
-import { extractInBrowser, extractionConfigFromMeta, needsBrowserExtraction } from '../lib/browserExtract';
+import { canSendSourceImage, extractInBrowser, extractionConfigFromMeta, needsBrowserExtraction, prepareSourceImagesForLlm } from '../lib/browserExtract';
 import { PROJECT_TYPE_LABEL } from '../lib/labels';
 import { useMeta } from '../lib/useMeta';
 
@@ -25,6 +25,7 @@ export default function NewReview() {
   const [answers, setAnswers] = useState({ internetFacing: true, personalData: true, thirdParty: false, authMethod: 'UNKNOWN' });
   const [llmMode, setLlmMode] = useState<LlmMode>('SERVER');
   const [browserExtract, setBrowserExtract] = useState(true);
+  const [sendImages, setSendImages] = useState(true);
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,6 +44,11 @@ export default function NewReview() {
   const useBrowserExtract = browserExtract && extractionAvailable;
   const extractLabel = [xcfg.pdfText && 'PDF metni (pdf.js)', xcfg.ocr && `görsel ve taranmış sayfalarda OCR (tesseract.js · ${xcfg.languages})`]
     .filter(Boolean).join(' + ');
+
+  const imagesEnabled = meta?.extraction?.sendSourceImages === true;
+  const maxImages = meta?.extraction?.maxSourceImages ?? 0;
+  // Tarayıcı LLM'i görsel almaz
+  const useImages = imagesEnabled && sendImages && llmMode === 'SERVER';
 
   function addFiles(list: FileList | null) {
     if (!list) return;
@@ -83,6 +89,28 @@ export default function NewReview() {
     return out;
   }
 
+  /** Sınır inceleme başınadır; dosyalar yükleme sırasıyla doldurur. */
+  async function appendSourceImages(form: FormData, list: FileEntry[]) {
+    let remaining = maxImages;
+    let omitted = 0;
+    for (let i = 0; i < list.length; i++) {
+      const { file } = list[i];
+      if (!canSendSourceImage(file)) continue;
+      const prepared = await prepareSourceImagesForLlm(file, (message) => update(i, { message }), remaining);
+      for (let p = 0; p < prepared.dataUrls.length; p++) {
+        const blob = await (await fetch(prepared.dataUrls[p])).blob();
+        form.append('sourceImages', blob, `${i}-${p + 1}.jpg`);
+      }
+      remaining -= prepared.dataUrls.length;
+      omitted += prepared.omittedPages;
+      update(i, {
+        message: `${prepared.dataUrls.length} görsel modele eklenecek`
+          + (prepared.omittedPages > 0 ? `, ${prepared.omittedPages} sayfa sınır nedeniyle atlandı` : ''),
+      });
+    }
+    form.append('omittedSourceImages', String(omitted));
+  }
+
   async function submit() {
     setError(null);
     if (!title.trim()) return setError('Proje adı zorunlu');
@@ -94,6 +122,7 @@ export default function NewReview() {
       form.append('meta', JSON.stringify({ title, businessUnit, owner, projectType, dataClassification, llmMode, answers }));
       files.forEach((f) => form.append('files', f.file, f.file.name));
       form.append('clientTexts', JSON.stringify(clientTexts));
+      if (useImages) await appendSourceImages(form, files);
       const review = await api.createReview(form);
       nav(`/reviews/${review.id}`);
     } catch (e) {
@@ -187,6 +216,17 @@ export default function NewReview() {
                 Metni tarayıcıda çıkar: {extractLabel}</label>
             ) : (
               <span className="small muted">Tarayıcıda metin çıkarımı ve OCR sistem parametrelerinde kapalı; dokümanlar yalnızca sunucuda ayrıştırılır.</span>
+            )}
+            {imagesEnabled && (
+              <>
+                <label className="row"><input type="checkbox" checked={useImages} disabled={llmMode !== 'SERVER'} onChange={(e) => setSendImages(e.target.checked)} />
+                  Kaynak görselleri de modele gönder (PDF sayfaları ve görseller, en fazla {maxImages})</label>
+                <span className="small muted">
+                  {llmMode === 'SERVER'
+                    ? 'Sayfa görselleri metne ek olarak sunucuya yüklenir, saklanır ve LLM\'e gönderilir. Görseller maskelenmez. Örnek projelerde uygulanmaz.'
+                    : 'Tarayıcı LLM görsel desteklemez; yalnızca metin kullanılır.'}
+                </span>
+              </>
             )}
           </section>
         </div>

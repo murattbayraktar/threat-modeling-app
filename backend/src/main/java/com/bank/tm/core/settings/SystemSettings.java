@@ -46,9 +46,16 @@ public record SystemSettings(Llm llm, Embedding embedding, BrowserLlm browserLlm
     /**
      * Doküman metin çıkarımı. ocrMode: BROWSER (tesseract.js, tarayıcıda) | DISABLED.
      * Sunucu tarafı OCR (ör. on-prem LandingAI) Faz 2'de yeni bir değer olarak eklenecek.
+     * sendSourceImages: PDF sayfaları ve görseller, metne ek olarak model çıkarımında LLM'e gönderilir.
+     * maxSourceImages: inceleme başına toplam görsel sınırı.
      */
     public record Extraction(boolean browserPdfText, String ocrMode, String ocrLanguages, String tesseractWorkerPath,
-                             String tesseractCorePath, String tesseractLangPath) {
+                             String tesseractCorePath, String tesseractLangPath, boolean sendSourceImages,
+                             int maxSourceImages) {
+        public Extraction {
+            // Bu alanı bilmeyen eski istek/kayıtlar için
+            if (maxSourceImages == 0) maxSourceImages = 4;
+        }
     }
 
     public record Pipeline(String defaultLlmMode, double temperature, int modelExtractionMaxCharsServer,
@@ -76,7 +83,7 @@ public record SystemSettings(Llm llm, Embedding embedding, BrowserLlm browserLlm
 
     public static SystemSettings fromTmSettings(TmSettings t, Llm llm, Embedding embedding, BrowserLlm browser) {
         return new SystemSettings(llm, embedding, new BrowserLlm(t.browserLlmEnabled(), browser.defaultModel(), browser.configUrl()),
-                new Extraction(true, "BROWSER", "tur+eng", "", "", ""),
+                new Extraction(true, "BROWSER", "tur+eng", "", "", "", false, 4),
                 new Pipeline(t.defaultLlmMode().name(), t.temperature(), t.modelExtractionMaxCharsServer(),
                         t.modelExtractionMaxCharsBrowser(), t.threatBatchSizeServer(), t.threatBatchSizeBrowser(),
                         t.retrievalPerCandidate(), t.retrievalMaxPerSource()));

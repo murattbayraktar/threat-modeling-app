@@ -20,6 +20,11 @@ public final class ModelExtractionPrompt {
     private ModelExtractionPrompt() {
     }
 
+    /** İsteğe kaynak görsel eklendiğinde prompt'a eklenen talimat. */
+    public static final String IMAGE_INSTRUCTION = "Kaynak görsel(ler) bu isteğe eklenmiştir. OCR metnini esas al; "
+            + "görselleri özellikle tablo, yerleşim, bağlantı/ok yönü ve OCR belirsizliklerini doğrulamak "
+            + "için kullan. Görselde olmayan bilgiyi çıkarma; belirsizliği eksik bilgi veya varsayım olarak belirt.";
+
     public record Built(LlmRequest request, boolean truncated) {
     }
 

@@ -297,7 +297,7 @@ export default function SystemSettingsPage() {
             <Toggle disabled={ro} on={d.extraction.browserPdfText} label="PDF metnini tarayıcıda çıkar (pdf.js)" onChange={(v) => set('extraction', { browserPdfText: v })} />
             <span className="field-label">OCR teknolojisi (görseller ve taranmış PDF'ler)</span>
             <div className="choice-row three">
-              <Choice on={d.extraction.ocrMode === 'BROWSER'} disabled={ro} title="Tarayıcıda OCR" desc="tesseract.js; dosya tarayıcıdan çıkmaz, yalnızca metin gönderilir." onClick={() => set('extraction', { ocrMode: 'BROWSER' })} />
+              <Choice on={d.extraction.ocrMode === 'BROWSER'} disabled={ro} title="Tarayıcıda OCR" desc="tesseract.js; OCR tarayıcıda çalışır, metin sunucuya gönderilir." onClick={() => set('extraction', { ocrMode: 'BROWSER' })} />
               <Choice on={d.extraction.ocrMode === 'DISABLED'} disabled={ro} title="OCR kullanma" desc="Görsellerden metin çıkarılmaz; bileşenler model ekranında elle eklenir." onClick={() => set('extraction', { ocrMode: 'DISABLED' })} />
               <Choice on={false} disabled title="Sunucuda OCR · LandingAI (on-prem)" desc="Faz 2: on-prem kurulum hazır olduğunda eklenecek." badge="Yakında" onClick={() => undefined} />
             </div>
@@ -316,6 +316,18 @@ export default function SystemSettingsPage() {
                     <Field label="Dil dosyaları (traineddata)"><input disabled={ro} value={d.extraction.tesseractLangPath} placeholder="/ocr/lang" onChange={(e) => set('extraction', { tesseractLangPath: e.target.value })} /></Field>
                   </div>
                 </details>
+              </>
+            )}
+            <Toggle disabled={ro} on={d.extraction.sendSourceImages} label="Kaynak görselleri modele gönder" onChange={(v) => set('extraction', { sendSourceImages: v })} />
+            <span className="muted small">Açıkken PDF sayfaları ve görseller, çıkarılan metne ek olarak model çıkarımında LLM'e gönderilir. Görsel destekleyen bir model gerekir; model görseli reddederse yalnızca metinle devam edilir.</span>
+            {d.extraction.sendSourceImages && (
+              <>
+                <div className="notice warn">Sayfa görselleri sunucuda saklanır ve LLM uç noktasına maskelenmeden gönderilir.</div>
+                <div className="form-grid two">
+                  <Field label="İnceleme başına en fazla görsel" hint="1–10. Dosyalar yükleme sırasıyla doldurur.">
+                    <input disabled={ro} type="number" min={1} max={10} value={d.extraction.maxSourceImages} onChange={(e) => set('extraction', { maxSourceImages: +e.target.value })} />
+                  </Field>
+                </div>
               </>
             )}
           </section>

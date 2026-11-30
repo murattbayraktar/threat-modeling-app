@@ -118,14 +118,15 @@ public final class TmCore {
         PipelineServices services = new PipelineServices(store, storage,
                 parsingService, llm, new PromptLibrary(), new ModelValidator(),
                 new ThreatValidator(), rules, new ThreatCandidateEngine(rules, new ConditionEvaluator(operators)),
-                knowledgeBase, retriever, risk, this.live);
+                knowledgeBase, retriever, risk, this.live,
+                () -> systemSettings.current().extraction().sendSourceImages());
         this.orchestrator = new PipelineOrchestrator(store, Stages.all(services), c.executor(), llm);
         this.reports = new ReportBuilder(store, rules);
         this.samples = new SampleLibrary(c.datasetsDir().resolve("sample-projects"), c.datasetsDir().resolve("evaluation"));
         this.evaluation = new EvaluationService(store, samples);
         this.metrics = new MetricsService(store);
         this.reviews = new ReviewService(store, storage, orchestrator, llm, new ModelValidator(), risk, knowledgeBase,
-                reports, samples, this.live);
+                reports, samples, this.live, () -> systemSettings.current().extraction());
     }
 
     /** Doküman ayrıştırma servisi (test ekranı da kullanır). */

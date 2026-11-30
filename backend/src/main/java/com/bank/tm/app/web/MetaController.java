@@ -66,6 +66,8 @@ public class MetaController {
         extraction.put("tesseractWorkerPath", x.tesseractWorkerPath());
         extraction.put("tesseractCorePath", x.tesseractCorePath());
         extraction.put("tesseractLangPath", x.tesseractLangPath());
+        extraction.put("sendSourceImages", x.sendSourceImages());
+        extraction.put("maxSourceImages", x.maxSourceImages());
         m.put("extraction", extraction);
         m.put("retrievalMode", core.retriever.mode());
         m.put("versions", Map.of("threatRules", core.rules.threatRulesVersion(), "riskRules",

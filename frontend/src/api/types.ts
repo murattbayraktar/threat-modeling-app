@@ -229,7 +229,7 @@ export interface Meta {
   stride: Stride[];
   riskLevels: { id: string; label: string; min: number; max: number }[];
   llm: { serverProvider: string; serverModel: string; defaultMode: LlmMode; browserEnabled: boolean; browserDefaultModel: string; browserModelBaseUrl?: string; browserConfigUrl?: string };
-  extraction?: { browserPdfText: boolean; ocrMode: string; ocrLanguages: string; tesseractWorkerPath: string; tesseractCorePath: string; tesseractLangPath: string };
+  extraction?: { browserPdfText: boolean; ocrMode: string; ocrLanguages: string; tesseractWorkerPath: string; tesseractCorePath: string; tesseractLangPath: string; sendSourceImages: boolean; maxSourceImages: number };
   retrievalMode: string;
   versions: Record<string, string>;
 }
@@ -246,7 +246,7 @@ export interface SystemSettings {
   llm: { provider: string; baseUrl: string; apiKey: string; model: string; timeoutSeconds: number; structuredOutputMode: string; maxAttempts: number; taskModels: Record<string, string>; taskConnections: Record<string, { baseUrl: string; apiKey: string }> };
   embedding: { enabled: boolean; baseUrl: string; apiKey: string; model: string };
   browserLlm: { enabled: boolean; defaultModel: string; configUrl: string };
-  extraction: { browserPdfText: boolean; ocrMode: string; ocrLanguages: string; tesseractWorkerPath: string; tesseractCorePath: string; tesseractLangPath: string };
+  extraction: { browserPdfText: boolean; ocrMode: string; ocrLanguages: string; tesseractWorkerPath: string; tesseractCorePath: string; tesseractLangPath: string; sendSourceImages: boolean; maxSourceImages: number };
   pipeline: { defaultLlmMode: LlmMode; temperature: number; modelExtractionMaxCharsServer: number; modelExtractionMaxCharsBrowser: number; threatBatchSizeServer: number; threatBatchSizeBrowser: number; retrievalPerCandidate: number; retrievalMaxPerSource: number };
 }
 export interface SettingsResponse {

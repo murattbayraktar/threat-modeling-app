@@ -83,9 +83,7 @@ public class PlaygroundController {
             if (!core.llm.supportsImages(req)) {
                 throw new IllegalArgumentException("Seçili LLM istemcisi görsel göndermeyi desteklemiyor.");
             }
-            req = req.withImages(images, "Kaynak görsel(ler) bu isteğe eklenmiştir. OCR metnini esas al; "
-                    + "görselleri özellikle tablo, yerleşim, bağlantı/ok yönü ve OCR belirsizliklerini doğrulamak "
-                    + "için kullan. Görselde olmayan bilgiyi çıkarma; belirsizliği eksik bilgi veya varsayım olarak belirt.");
+            req = req.withImages(images, ModelExtractionPrompt.IMAGE_INSTRUCTION);
         }
         LlmGateway.AdHocResult r = core.llm.completeAdHoc(req);
         JsonNode json = r.json();

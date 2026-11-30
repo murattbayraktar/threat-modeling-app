@@ -1,5 +1,6 @@
 package com.bank.tm.app.web;
 
+import com.bank.tm.core.pipeline.SourceImages;
 import com.bank.tm.core.domain.ArtifactKind;
 import com.bank.tm.core.domain.AuditEvent;
 import com.bank.tm.core.domain.LlmMode;
@@ -29,6 +30,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -70,10 +73,14 @@ public class ReviewController {
         return reviews.list();
     }
 
+    private static final Pattern IMAGE_NAME = Pattern.compile("(\\d{1,4})-(\\d{1,4})\\.jpg");
+
     @PostMapping(consumes = "multipart/form-data")
     public Review create(@RequestParam("meta") String metaJson,
                          @RequestParam("files") List<MultipartFile> files,
                          @RequestParam(value = "clientTexts", required = false) String clientTextsJson,
+                         @RequestParam(value = "sourceImages", required = false) List<MultipartFile> sourceImages,
+                         @RequestParam(value = "omittedSourceImages", defaultValue = "0") int omittedSourceImages,
                          @RequestHeader(value = USER, required = false) String user) throws IOException {
         CreateMeta meta = Json.read(metaJson, CreateMeta.class);
         Map<String, ClientText> clientTexts = clientTextsJson == null || clientTextsJson.isBlank() ? Map.of()
@@ -88,7 +95,18 @@ public class ReviewController {
         String u = CurrentUser.of(user);
         return reviews.create(new ReviewService.CreateReview(meta.title(), meta.businessUnit(), meta.projectType(),
                 meta.dataClassification(), meta.owner(), meta.analyst() == null ? u : meta.analyst(), meta.llmMode(),
-                meta.answers()), uploaded, u, null);
+                meta.answers()), uploaded, u, null, sourceImages(sourceImages, omittedSourceImages));
+    }
+
+    /** Parça adı: {dosya sırası}-{sayfa}.jpg */
+    private static SourceImages sourceImages(List<MultipartFile> parts, int omitted) throws IOException {
+        List<SourceImages.Image> images = new ArrayList<>();
+        for (MultipartFile part : parts == null ? List.<MultipartFile>of() : parts) {
+            Matcher m = IMAGE_NAME.matcher(String.valueOf(part.getOriginalFilename()));
+            if (!m.matches()) throw new IllegalArgumentException("Görsel adı geçersiz.");
+            images.add(new SourceImages.Image(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), part.getBytes()));
+        }
+        return new SourceImages(images, Math.max(0, omitted));
     }
 
     @PostMapping("/from-sample/{name}")

@@ -1,5 +1,6 @@
 package com.bank.tm.core.pipeline;
 
+import com.bank.tm.core.domain.LlmMode;
 import com.bank.tm.core.domain.AiAssessment;
 import com.bank.tm.core.domain.ArtifactKind;
 import com.bank.tm.core.domain.ExpertAssessment;
@@ -118,7 +119,13 @@ public final class Stages {
                     r.intakeAnswers(), analystNote(r), s.settings().maxChars(r.llmMode()), s.settings().temperature());
             LlmRequest req = built.request();
             boolean truncated = built.truncated();
-            LlmGateway.Outcome o = s.llm().call(r.id(), stage(), "model", r.llmMode(), req);
+            // Parametre sonradan kapatılırsa saklanan görseller de gönderilmez
+            List<String> images = s.sendSourceImages().getAsBoolean()
+                    ? s.storage().sourceImageDataUrls(r.id()) : List.of();
+            boolean attach = !images.isEmpty() && r.llmMode() == LlmMode.SERVER && s.llm().supportsImages(req);
+            LlmGateway.Outcome o = s.llm().call(r.id(), stage(), "model", r.llmMode(),
+                    attach ? req.withImages(images, ModelExtractionPrompt.IMAGE_INSTRUCTION) : req,
+                    attach ? req : null);
             if (o instanceof LlmGateway.Deferred d) {
                 return StageResult.waitLlm("Model çıkarımı tarayıcı LLM'inde bekleniyor", Map.of("llmCallId", d.call().id()));
             }
@@ -129,8 +136,24 @@ public final class Stages {
             m.put("dataFlows", done.json().path("dataFlows").size());
             m.put("truncated", truncated);
             m.put("llmCallId", done.call().id());
+            String imageNote = "";
+            if (!images.isEmpty()) {
+                boolean sent = done.call().request().userPrompt().contains(ModelExtractionPrompt.IMAGE_INSTRUCTION);
+                int omitted = s.storage().omittedSourceImages(r.id());
+                m.put("imagesSent", sent ? images.size() : 0);
+                m.put("imagesOmitted", omitted);
+                if (sent) {
+                    imageNote = "; " + images.size() + " görsel gönderildi"
+                            + (omitted > 0 ? " (" + omitted + " sayfa sınır nedeniyle atlandı)" : "");
+                } else if (attach) {
+                    imageNote = "; UYARI: model görseli reddetti, yalnızca metin kullanıldı";
+                } else {
+                    imageNote = "; UYARI: seçili LLM görsel desteklemiyor, yalnızca metin kullanıldı";
+                }
+            }
             return StageResult.done(done.json().path("components").size() + " bileşen, "
-                    + done.json().path("dataFlows").size() + " akış çıkarıldı" + (truncated ? " (metin kısaltıldı)" : ""), m);
+                    + done.json().path("dataFlows").size() + " akış çıkarıldı" + (truncated ? " (metin kısaltıldı)" : "")
+                    + imageNote, m);
         }
 
         private String analystNote(Review r) {

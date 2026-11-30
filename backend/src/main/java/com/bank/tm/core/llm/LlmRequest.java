@@ -36,6 +36,12 @@ public record LlmRequest(
                 maxOutputTokens, input, images);
     }
 
+    /** Görsel verisi olmadan kopya: kayda base64 yazılmaz. Prompt metni değişmez. */
+    public LlmRequest withoutImages() {
+        return imageDataUrls.isEmpty() ? this : new LlmRequest(task, promptVersion, systemPrompt, userPrompt,
+                schemaName, schema, temperature, maxOutputTokens, input, List.of());
+    }
+
     /** Önceki çıktı şemaya uymadığında hataları bildirerek yeniden deneme isteği. */
     public LlmRequest withRepair(String previousOutput, java.util.List<String> errors) {
         String repair = userPrompt + "\n\n---\nÖNCEKİ YANITIN ŞEMAYA UYMADI. Hatalar:\n- "

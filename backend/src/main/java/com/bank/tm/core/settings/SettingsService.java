@@ -314,7 +314,8 @@ public final class SettingsService {
         SystemSettings.Embedding ne = new SystemSettings.Embedding(e.enabled(), trim(e.baseUrl()), e.apiKey(), trim(e.model()));
         SystemSettings.Extraction x = s.extraction();
         SystemSettings.Extraction nx = new SystemSettings.Extraction(x.browserPdfText(), trim(x.ocrMode()), trim(x.ocrLanguages()),
-                trim(x.tesseractWorkerPath()), trim(x.tesseractCorePath()), trim(x.tesseractLangPath()));
+                trim(x.tesseractWorkerPath()), trim(x.tesseractCorePath()), trim(x.tesseractLangPath()), x.sendSourceImages(),
+                x.maxSourceImages());
         SystemSettings.BrowserLlm b = s.browserLlm();
         SystemSettings.BrowserLlm nb = new SystemSettings.BrowserLlm(b.enabled(), trim(b.defaultModel()), trim(b.configUrl()));
         return new SystemSettings(nl, ne, nb, nx, s.pipeline());
@@ -349,6 +350,7 @@ public final class SettingsService {
         for (String p : List.of(x.tesseractWorkerPath(), x.tesseractCorePath(), x.tesseractLangPath())) {
             if (p.startsWith("http")) check(errors, "OCR dosya adresi", p);
         }
+        range(errors, "Kaynak görsel sınırı", x.maxSourceImages(), 1, 10);
         SystemSettings.Pipeline p = s.pipeline();
         try {
             LlmMode mode = LlmMode.valueOf(p.defaultLlmMode());

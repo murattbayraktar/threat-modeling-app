@@ -39,6 +39,8 @@ import com.bank.tm.core.validation.ModelValidator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 
+import com.bank.tm.core.pipeline.SourceImages;
+import com.bank.tm.core.settings.SystemSettings;
 import java.security.MessageDigest;
 import java.time.Year;
 import java.util.ArrayList;
@@ -81,10 +83,12 @@ public class ReviewService {
     private final ReportBuilder reports;
     private final SampleLibrary samples;
     private final java.util.function.Supplier<TmSettings> settingsSource;
+    private final java.util.function.Supplier<SystemSettings.Extraction> extractionSource;
 
     public ReviewService(ReviewStore store, DocumentStorage storage, PipelineOrchestrator orchestrator,
                          LlmGateway gateway, ModelValidator modelValidator, RiskEngine risk, KnowledgeBase knowledgeBase,
-                         ReportBuilder reports, SampleLibrary samples, java.util.function.Supplier<TmSettings> settingsSource) {
+                         ReportBuilder reports, SampleLibrary samples, java.util.function.Supplier<TmSettings> settingsSource,
+                         java.util.function.Supplier<SystemSettings.Extraction> extractionSource) {
         this.store = store;
         this.storage = storage;
         this.orchestrator = orchestrator;
@@ -95,11 +99,17 @@ public class ReviewService {
         this.reports = reports;
         this.samples = samples;
         this.settingsSource = settingsSource;
+        this.extractionSource = extractionSource;
     }
 
     // ------------------------------------------------------------------ oluşturma
 
     public Review create(CreateReview cmd, List<UploadedFile> files, String user, String sampleName) {
+        return create(cmd, files, user, sampleName, SourceImages.none());
+    }
+
+    public Review create(CreateReview cmd, List<UploadedFile> files, String user, String sampleName,
+                         SourceImages sourceImages) {
         if (cmd.title() == null || cmd.title().isBlank()) throw new IllegalArgumentException("Proje adı zorunlu");
         if (files == null || files.isEmpty()) throw new IllegalArgumentException("En az bir doküman yüklenmeli");
         TmSettings settings = settingsSource.get();
@@ -107,6 +117,10 @@ public class ReviewService {
         if (mode == LlmMode.BROWSER && !settings.browserLlmEnabled()) {
             throw new IllegalArgumentException("Tarayıcı LLM modu bu kurulumda kapalı");
         }
+        // Parametre kapalıyken gelen görseller saklanmaz
+        SystemSettings.Extraction extraction = extractionSource.get();
+        SourceImages images = extraction.sendSourceImages() ? sourceImages : SourceImages.none();
+        images.validate(extraction.maxSourceImages(), files.size());
         int year = Year.now().getValue();
         String code = String.format("TM-%d-%03d", year, store.nextReviewSequence(year));
         var now = Clock.now();
@@ -121,8 +135,10 @@ public class ReviewService {
             store.insertDocument(new ReviewDocument(Ids.uuid(), review.id(), key, f.fileName(), f.contentType(),
                     f.content().length, sha256(f.content()), path, f.clientText(), f.clientMethod(), null, now));
         }
+        storage.saveSourceImages(review.id(), images);
         orchestrator.initialize(review.id());
-        audit(review.id(), user, "REVIEW_CREATED", files.size() + " doküman ile inceleme oluşturuldu (LLM: " + mode + ")");
+        audit(review.id(), user, "REVIEW_CREATED", files.size() + " doküman ile inceleme oluşturuldu (LLM: " + mode
+                + (images.images().isEmpty() ? "" : ", " + images.images().size() + " kaynak görsel") + ")");
         orchestrator.trigger(review.id());
         return review;
     }

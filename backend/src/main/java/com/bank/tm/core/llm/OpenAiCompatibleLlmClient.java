@@ -95,7 +95,7 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
             res = post(body);
         }
         if (res.statusCode() / 100 != 2) {
-            throw new IllegalStateException("LLM uç noktası " + res.statusCode() + " döndü: "
+            throw new LlmHttpException(res.statusCode(), "LLM uç noktası " + res.statusCode() + " döndü: "
                     + res.body().substring(0, Math.min(500, res.body().length())));
         }
         JsonNode json = Json.tree(res.body());

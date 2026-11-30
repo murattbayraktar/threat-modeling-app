@@ -27,7 +27,8 @@ public record PipelineServices(
         KnowledgeBase knowledgeBase,
         Retriever retriever,
         RiskEngine risk,
-        java.util.function.Supplier<TmSettings> settingsSource) {
+        java.util.function.Supplier<TmSettings> settingsSource,
+        java.util.function.BooleanSupplier sendSourceImages) {
 
     /** Güncel ayarlar; sistem parametreleri ekranından değiştirildiğinde bir sonraki adımda devreye girer. */
     public TmSettings settings() {

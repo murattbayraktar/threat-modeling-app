@@ -1,5 +1,6 @@
 // Tarayıcıda metin çıkarımı: PDF için pdf.js, görseller ve taranmış PDF'ler için tesseract.js (OCR).
-// Varsayılan olarak yalnızca metin backend'e gönderilir; Playground'da görsel eki ayrıca açılabilir.
+// Varsayılan olarak yalnızca metin backend'e gönderilir; görsel eki Playground'da ya da sistem parametresiyle
+// (incelemelerde) ayrıca açılabilir.
 
 export type ExtractionMethod = 'browser-pdfjs' | 'browser-ocr' | 'browser-pdfjs+ocr';
 
@@ -26,8 +27,9 @@ export function canSendSourceImage(file: File): boolean {
   return file.type.startsWith('image/') || IMAGE.test(name) || name.endsWith('.pdf');
 }
 
-export async function prepareSourceImagesForLlm(file: File, onProgress: Progress): Promise<SourceImagesForLlm> {
+export async function prepareSourceImagesForLlm(file: File, onProgress: Progress, maxImages = MAX_LLM_IMAGES): Promise<SourceImagesForLlm> {
   if (file.type.startsWith('image/') || IMAGE.test(file.name.toLowerCase())) {
+    if (maxImages < 1) return { dataUrls: [], omittedPages: 1 };
     onProgress('Görsel modele hazırlanıyor…');
     const bitmap = await createImageBitmap(file);
     try {
@@ -42,7 +44,7 @@ export async function prepareSourceImagesForLlm(file: File, onProgress: Progress
 
   const pdfjs = await loadPdfJs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-  const pageCount = Math.min(doc.numPages, MAX_LLM_IMAGES);
+  const pageCount = Math.min(doc.numPages, Math.max(0, maxImages));
   const dataUrls: string[] = [];
   for (let p = 1; p <= pageCount; p++) {
     onProgress(`LLM görseli hazırlanıyor (${p}/${pageCount})`, p / pageCount);
