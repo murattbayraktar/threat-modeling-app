@@ -1,7 +1,8 @@
 import type {
   AuditEvent, Evaluation, LlmCallView, LlmMode, LlmTask, Meta, ModelVersion, ModelView, Report, RetrievedChunk,
   Review, ReviewDetail, ReviewSummary, Sample, SystemModel, ThreatCandidate, ThreatEvent, ThreatView, Mitigation,
-  Decision, Stride, KnowledgeChunk, SystemSettings, SettingsResponse, SettingsTestResult, SettingChange, ModelListResponse,
+  Decision, Stride, KnowledgeChunk, SystemSettings, SettingsResponse, SettingsTestResult, SettingChange, ModelListResponse, KnowledgeInfo, GlobalSeedStatus, BankJob, BankRecord,
+  PgParsedDocument, PgParseResult, PgExtractResult,
 } from './types';
 
 const USER_KEY = 'tm.user';
@@ -117,12 +118,23 @@ export const api = {
   submitLlmResult: (callId: string, output: string, model: string, durationMs: number) =>
     request<void>('POST', `/api/llm-tasks/${callId}/result`, { output, model, durationMs }),
 
-  knowledgeSources: () => request<{ mode: string; counts: Record<string, number>; total: number; warnings: string[] }>('GET', '/api/knowledge/sources'),
+  knowledgeSources: () => request<KnowledgeInfo>('GET', '/api/knowledge/sources'),
+  globalSeedStatus: () => request<GlobalSeedStatus>('GET', '/api/knowledge/global/status'),
+  globalSeedStart: (enrich: boolean) => request<GlobalSeedStatus>('POST', `/api/knowledge/global/seed?enrich=${enrich}`),
   knowledgeSearch: (q: string, sources: string[], tags: string[], k = 8) => {
     const p = new URLSearchParams({ q, k: String(k) });
     sources.forEach((s) => p.append('sources', s));
     tags.forEach((t) => p.append('tags', t));
     return request<RetrievedChunk[]>('GET', `/api/knowledge/search?${p}`);
   },
+  bankJobs: () => request<BankJob[]>('GET', '/api/knowledge/bank/jobs'),
+  bankJob: (id: string) => request<BankJob>('GET', `/api/knowledge/bank/jobs/${id}`),
+  bankUpload: (form: FormData) => request<BankJob>('POST', '/api/knowledge/bank/reviews', form),
+  bankApprove: (id: string, records: BankRecord[]) => request<BankJob>('POST', `/api/knowledge/bank/jobs/${id}/approve`, { records }),
+  bankReject: (id: string) => request<BankJob>('POST', `/api/knowledge/bank/jobs/${id}/reject`),
+  bankRevoke: (id: string) => request<BankJob>('DELETE', `/api/knowledge/bank/jobs/${id}`),
+  playgroundParse: (form: FormData) => request<PgParseResult>('POST', '/api/playground/parse', form),
+  playgroundExtract: (systemName: string, documents: PgParsedDocument[], sourceImages: string[] = []) =>
+    request<PgExtractResult>('POST', '/api/playground/extract', { systemName, documents, sourceImages }),
   reloadKnowledge: () => request<unknown>('POST', '/api/knowledge/reload'),
 };

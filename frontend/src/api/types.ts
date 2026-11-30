@@ -178,7 +178,7 @@ export interface ThreatCandidate {
   defaultLikelihood: number; defaultImpact: number; ragQuery: string; tags: string[];
 }
 
-export interface KnowledgeChunk { id: string; source: string; title: string; text: string; mitigation: string; tags: string[]; reference: string }
+export interface KnowledgeChunk { id: string; source: string; title: string; text: string; mitigation: string; tags: string[]; reference: string; scope?: string; enrichedAt?: string | null }
 export interface RetrievedChunk { chunk: KnowledgeChunk; score: number; lexicalScore: number; vectorScore: number }
 
 export interface LlmTask {
@@ -261,3 +261,52 @@ export interface SettingsResponse {
 export interface SettingsTestResult { target: string; model: string; ok: boolean; message: string; durationMs: number; scope?: string }
 export interface ModelListResponse { ok: boolean; models: string[]; host?: string; external?: boolean; message?: string }
 export interface SettingChange { changedBy: string; summary: string; changedAt: string }
+
+export interface KnowledgeInfo { mode: string; counts: Record<string, number>; scopes?: Record<string, number>; total: number; warnings: string[] }
+export interface GlobalSeedStatus {
+  enabled: boolean; running?: boolean; phase?: string; message?: string; total?: number; done?: number;
+  startedAt?: string | null; finishedAt?: string | null; errors?: string[];
+}
+
+export type BankJobStatus = 'PROCESSING' | 'WAITING_USER' | 'PUBLISHED' | 'REJECTED' | 'REVOKED' | 'FAILED';
+export interface BankRecord {
+  id: string; selected: boolean; title: string; component: string; description: string; stride: string[];
+  risk: string; decision: string; mitigation: string; tags: string[];
+}
+export interface BankJob {
+  id: string; status: BankJobStatus; createdBy: string; createdAt: string; updatedAt: string; project: string | null;
+  reviewDate: string | null; files: string[]; total: number; done: number; records: BankRecord[]; warnings: string[];
+  error: string | null; published: number; llmAssisted: boolean;
+}
+
+// ---- Test ekranı (playground)
+export interface PgSection { id: string; heading: string; level: number; text: string }
+export interface PgParsedDocument {
+  documentKey: string;
+  fileName: string;
+  format: string;
+  extractionMethod: string;
+  sections: PgSection[];
+  diagram?: unknown;
+  warnings: string[];
+}
+export interface PgParseResult { parsed: PgParsedDocument; charCount: number; ocrSupplied: boolean; durationMs: number }
+export interface PgComponent {
+  id: string; name: string; type: string; technology?: string; zone?: string; internetFacing?: boolean;
+  authentication?: string; dataClasses?: string[]; description?: string; evidence?: unknown; confidence?: number;
+}
+export interface PgExtractResult {
+  systemPrompt: string;
+  userPrompt: string;
+  rawOutput: string | null;
+  json: { system?: { name?: string; description?: string }; components?: PgComponent[]; dataFlows?: Record<string, unknown>[];
+    missingInformation?: unknown[]; assumptions?: unknown[] } | null;
+  valid: boolean;
+  errors: string[];
+  model: string | null;
+  client: string;
+  imageCount: number;
+  attempts: number;
+  durationMs: number;
+  truncated: boolean;
+}

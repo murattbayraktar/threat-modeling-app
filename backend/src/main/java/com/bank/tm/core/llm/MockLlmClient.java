@@ -30,6 +30,8 @@ public class MockLlmClient implements LlmClient {
             }
             case THREAT_GENERATION -> MockThreatGenerator.generate(request.input());
             case DOCUMENT_VISION -> throw new UnsupportedOperationException("Mock sağlayıcı görsel analiz yapmaz");
+            case BANK_REVIEW_EXTRACTION -> throw new UnsupportedOperationException("Mock sağlayıcı geçmiş review çıkarımı yapmaz");
+            case KNOWLEDGE_ENRICHMENT -> throw new UnsupportedOperationException("Mock sağlayıcı bilgi tabanı zenginleştirmesi yapmaz");
         };
         return new LlmResponse(Json.write(output), model(), System.currentTimeMillis() - start);
     }

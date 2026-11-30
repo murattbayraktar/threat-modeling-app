@@ -13,6 +13,7 @@ const CLEAR = '__CLEAR__';
 const TASKS: { id: string; label: string; hint: string }[] = [
   { id: 'MODEL_EXTRACTION', label: 'Model çıkarma', hint: 'Dokümandan mimari modeli (JSON) çıkarır. Uzun bağlamlı model önerilir.' },
   { id: 'THREAT_GENERATION', label: 'Tehdit üretimi', hint: 'Adaylardan tehdit metni ve öneri üretir. Muhakemesi güçlü model önerilir.' },
+  { id: 'KNOWLEDGE_ENRICHMENT', label: 'Bilgi tabanı zenginleştirme', hint: 'Global açık kaynak kayıtlarına STRIDE/bileşen etiketi, mitigation ve anahtar kelime ekler. Ucuz/hızlı model yeterlidir; mock sağlayıcıda atlanır.' },
   { id: 'DOCUMENT_VISION', label: 'Görsel / diyagram analizi', hint: 'Doküman görselleri ve diyagramlar için görsel destekli (vision) model. Görsel analiz adımı eklendiğinde kullanılır; şimdilik akışta çağrılmaz.' },
 ];
 

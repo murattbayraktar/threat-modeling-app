@@ -7,8 +7,10 @@ import ReviewList from './pages/ReviewList';
 import NewReview from './pages/NewReview';
 import ReviewDetail from './pages/ReviewDetail';
 import KnowledgeSearch from './pages/KnowledgeSearch';
+import BankReviews from './pages/BankReviews';
 import RulesView from './pages/RulesView';
 import MetricsView from './pages/MetricsView';
+import Playground from './pages/Playground';
 import SystemSettingsPage from './pages/SystemSettingsPage';
 import { setWebLlmConfigUrl } from './lib/webllm';
 
@@ -50,10 +52,12 @@ export default function App() {
           <NavItem to="/" end icon="list">İncelemeler</NavItem>
           <NavItem to="/new" icon="plus">Yeni inceleme</NavItem>
           <div className="nav-group">Bilgi ve kurallar</div>
-          <NavItem to="/knowledge" icon="book">Bilgi tabanı (RAG)</NavItem>
+          <NavItem to="/knowledge" end icon="book">Bilgi tabanı (RAG)</NavItem>
+          <NavItem to="/knowledge/bank" icon="book">Banka geçmiş review'ları</NavItem>
           <NavItem to="/rules" icon="rules">Kurallar ve risk</NavItem>
           <NavItem to="/metrics" icon="chart">İzleme metrikleri</NavItem>
           <div className="nav-group">Yönetim</div>
+          <NavItem to="/playground" icon="flask">Test ekranı (OCR/LLM)</NavItem>
           <NavItem to="/settings" icon="settings">Sistem parametreleri</NavItem>
           <div className="side-foot">
             {meta && (
@@ -83,8 +87,10 @@ export default function App() {
             <Route path="/new" element={<NewReview />} />
             <Route path="/reviews/:id" element={<ReviewDetail />} />
             <Route path="/knowledge" element={<KnowledgeSearch />} />
+            <Route path="/knowledge/bank" element={<BankReviews />} />
             <Route path="/rules" element={<RulesView />} />
             <Route path="/metrics" element={<MetricsView />} />
+            <Route path="/playground" element={<Playground />} />
             <Route path="/settings" element={<SystemSettingsPage />} />
           </Routes>
         </main>
@@ -99,6 +105,7 @@ const ICONS: Record<string, JSX.Element> = {
   book: <><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 19V5" /><path d="M9 7h6" /></>,
   rules: <><path d="M5 4h14v16H5z" /><path d="M9 9l2 2 4-4M9 15h6" /></>,
   chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
+  flask: <><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /><path d="M8 15h8" /></>,
   settings: <><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>,
 };
 

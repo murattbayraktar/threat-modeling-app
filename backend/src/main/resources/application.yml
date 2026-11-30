@@ -57,6 +57,10 @@ tm:
     model-base-url:
   # Yukarıdaki llm / embedding / browser-llm / pipeline değerleri ilk değerlerdir. "Sistem parametreleri" ekranından
   # kaydedilen değerler veritabanında (app_setting) tutulur ve bunların yerine geçer.
+  knowledge:
+    # Açılışta datasets/global-raw altındaki açık kaynak dosyalar JSONL'e alınır; gerçek LLM tanımlıysa zenginleştirilir.
+    auto-seed: true
+    auto-enrich: true
   security:
     # API anahtarlarını veritabanında AES-256-GCM ile şifrelemek için parola. Canlıda kasadan ortam değişkeniyle verin.
     settings-encryption-key: ${TM_SETTINGS_KEY:}

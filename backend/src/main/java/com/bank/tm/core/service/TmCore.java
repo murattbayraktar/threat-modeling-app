@@ -12,6 +12,8 @@ import com.bank.tm.core.pipeline.Stages;
 import com.bank.tm.core.rag.EmbeddingProvider;
 import com.bank.tm.core.rag.KnowledgeBase;
 import com.bank.tm.core.rag.Retriever;
+import com.bank.tm.core.rag.ingest.BankReviewIngestService;
+import com.bank.tm.core.rag.ingest.GlobalSeedService;
 import com.bank.tm.core.risk.RiskEngine;
 import com.bank.tm.core.risk.RiskRule;
 import com.bank.tm.core.rules.ConditionEvaluator;
@@ -46,13 +48,14 @@ public final class TmCore {
     public record Config(Path datasetsDir, Path uploadsDir, ReviewStore store, LlmClient llmClient,
                          EmbeddingProvider embeddings, Executor executor, TmSettings settings, int llmMaxAttempts,
                          List<DocumentParser> extraParsers, List<Operator> extraOperators, List<RiskRule> codeRiskRules,
-                         SystemSettings initialSettings, SecretCipher cipher, EndpointPolicy endpointPolicy) {
+                         SystemSettings initialSettings, SecretCipher cipher, EndpointPolicy endpointPolicy,
+                         Path knowledgeDir) {
 
         public Config(Path datasetsDir, Path uploadsDir, ReviewStore store, LlmClient llmClient, EmbeddingProvider embeddings,
                       Executor executor, TmSettings settings, int llmMaxAttempts, List<DocumentParser> extraParsers,
                       List<Operator> extraOperators, List<RiskRule> codeRiskRules) {
             this(datasetsDir, uploadsDir, store, llmClient, embeddings, executor, settings, llmMaxAttempts, extraParsers,
-                    extraOperators, codeRiskRules, null, new SecretCipher(null), EndpointPolicy.permissive());
+                    extraOperators, codeRiskRules, null, new SecretCipher(null), EndpointPolicy.permissive(), null);
         }
     }
 
@@ -61,6 +64,10 @@ public final class TmCore {
     public final RuleRepository rules;
     public final KnowledgeBase knowledgeBase;
     public final Retriever retriever;
+    /** Global açık kaynak dosyaların JSONL'e alınması ve zenginleştirilmesi; knowledgeDir tanımsızsa null. */
+    public final GlobalSeedService globalSeed;
+    /** Bankaya özel geçmiş review yükleme/onay akışı; knowledgeDir tanımsızsa null. */
+    public final BankReviewIngestService bankIngest;
     public final RiskEngine risk;
     public final LlmGateway llm;
     public final PipelineOrchestrator orchestrator;
@@ -70,6 +77,7 @@ public final class TmCore {
     public final EvaluationService evaluation;
     public final MetricsService metrics;
     public final SettingsService systemSettings;
+    private final DocumentParsingService parsing;
     private final java.util.function.Supplier<TmSettings> live;
 
     private TmCore(Config c) {
@@ -83,19 +91,32 @@ public final class TmCore {
         this.operators = new OperatorRegistry();
         c.extraOperators().forEach(operators::register);
         this.rules = new RuleRepository(c.datasetsDir().resolve("rules"), operators);
-        this.knowledgeBase = new KnowledgeBase(c.datasetsDir().resolve("knowledge-base"));
+        List<Path> kbDirs = new java.util.ArrayList<>(List.of(c.datasetsDir().resolve("knowledge-base")));
+        if (c.knowledgeDir() != null) { // sıra önemli: sonraki dizin aynı id'li kaydı geçersiz kılar
+            kbDirs.add(c.knowledgeDir().resolve("global"));
+            kbDirs.add(c.knowledgeDir().resolve("global-enriched"));
+            kbDirs.add(c.knowledgeDir().resolve("bank"));
+        }
+        this.knowledgeBase = new KnowledgeBase(kbDirs);
         this.retriever = new Retriever(knowledgeBase, embeddingProvider);
         this.risk = new RiskEngine(rules, c.codeRiskRules());
         this.llm = new LlmGateway(store, llmClient, c.llmMaxAttempts());
+        this.globalSeed = c.knowledgeDir() == null ? null : new GlobalSeedService(c.datasetsDir().resolve("global-raw"),
+                c.knowledgeDir(), llm::serverClient, new PromptLibrary(), c.llmMaxAttempts(),
+                () -> { knowledgeBase.reload(); retriever.rebuild(); });
         this.systemSettings = new SettingsService(store, initial, c.cipher(), c.endpointPolicy(), llmClient, embeddingProvider, managed);
         systemSettings.addListener(s -> {
             if (managed || !"application.yml".equals(systemSettings.source())) llm.setMaxAttempts(s.llm().maxAttempts());
             retriever.clearVectorCache();
         });
         this.live = managed ? systemSettings::tmSettings : liveOrStatic(c.settings());
+        DocumentParsingService parsingService = DocumentParsingService.withDefaults(c.extraParsers());
+        this.parsing = parsingService;
+        this.bankIngest = c.knowledgeDir() == null ? null : new BankReviewIngestService(c.knowledgeDir(), parsingService,
+                llm::serverClient, new PromptLibrary(), c.llmMaxAttempts(), () -> { knowledgeBase.reload(); retriever.rebuild(); });
         DocumentStorage storage = new DocumentStorage(c.uploadsDir());
         PipelineServices services = new PipelineServices(store, storage,
-                DocumentParsingService.withDefaults(c.extraParsers()), llm, new PromptLibrary(), new ModelValidator(),
+                parsingService, llm, new PromptLibrary(), new ModelValidator(),
                 new ThreatValidator(), rules, new ThreatCandidateEngine(rules, new ConditionEvaluator(operators)),
                 knowledgeBase, retriever, risk, this.live);
         this.orchestrator = new PipelineOrchestrator(store, Stages.all(services), c.executor(), llm);
@@ -105,6 +126,11 @@ public final class TmCore {
         this.metrics = new MetricsService(store);
         this.reviews = new ReviewService(store, storage, orchestrator, llm, new ModelValidator(), risk, knowledgeBase,
                 reports, samples, this.live);
+    }
+
+    /** Doküman ayrıştırma servisi (test ekranı da kullanır). */
+    public DocumentParsingService parsingService() {
+        return parsing;
     }
 
     /** Akış adımlarının gördüğü güncel ayarlar. */

@@ -8,6 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +46,9 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
     public String model() { return model; }
 
     @Override
+    public boolean supportsImages() { return true; }
+
+    @Override
     public LlmResponse complete(LlmRequest req) throws Exception {
         long start = System.currentTimeMillis();
         String user = req.userPrompt();
@@ -55,9 +59,18 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
         body.put("model", model);
         body.put("temperature", req.temperature());
         if (req.maxOutputTokens() != null) body.put("max_tokens", req.maxOutputTokens());
+        Object userContent = user;
+        if (!req.imageDataUrls().isEmpty()) {
+            List<Map<String, Object>> content = new ArrayList<>();
+            content.add(Map.of("type", "text", "text", user));
+            for (String image : req.imageDataUrls()) {
+                content.add(Map.of("type", "image_url", "image_url", Map.of("url", image)));
+            }
+            userContent = content;
+        }
         body.put("messages", List.of(
                 Map.of("role", "system", "content", req.systemPrompt()),
-                Map.of("role", "user", "content", user)));
+                Map.of("role", "user", "content", userContent)));
         switch (mode) {
             case JSON_SCHEMA -> body.put("response_format", Map.of("type", "json_schema", "json_schema",
                     Map.of("name", req.schemaName(), "strict", true, "schema", SchemaRegistry.forProvider(req.schema()))));

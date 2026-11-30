@@ -1,5 +1,5 @@
 // Tarayıcıda metin çıkarımı: PDF için pdf.js, görseller ve taranmış PDF'ler için tesseract.js (OCR).
-// Dosya içeriği tarayıcıdan dışarı çıkmaz; yalnızca çıkarılan metin backend'e gönderilir.
+// Varsayılan olarak yalnızca metin backend'e gönderilir; Playground'da görsel eki ayrıca açılabilir.
 
 export type ExtractionMethod = 'browser-pdfjs' | 'browser-ocr' | 'browser-pdfjs+ocr';
 
@@ -13,6 +13,69 @@ type Progress = (message: string, ratio?: number) => void;
 
 const MIN_PDF_TEXT = 80;
 const IMAGE = /\.(png|jpe?g|gif|bmp|webp|tiff?)$/;
+const MAX_LLM_IMAGES = 4;
+const MAX_LLM_IMAGE_DIMENSION = 1440;
+
+export interface SourceImagesForLlm {
+  dataUrls: string[];
+  omittedPages: number;
+}
+
+export function canSendSourceImage(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return file.type.startsWith('image/') || IMAGE.test(name) || name.endsWith('.pdf');
+}
+
+export async function prepareSourceImagesForLlm(file: File, onProgress: Progress): Promise<SourceImagesForLlm> {
+  if (file.type.startsWith('image/') || IMAGE.test(file.name.toLowerCase())) {
+    onProgress('Görsel modele hazırlanıyor…');
+    const bitmap = await createImageBitmap(file);
+    try {
+      return { dataUrls: [bitmapToJpegDataUrl(bitmap)], omittedPages: 0 };
+    } finally {
+      bitmap.close();
+    }
+  }
+  if (!file.name.toLowerCase().endsWith('.pdf')) {
+    throw new Error('Görsel gönderimi yalnızca görsel dosyaları ve PDF için kullanılabilir.');
+  }
+
+  const pdfjs = await loadPdfJs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const pageCount = Math.min(doc.numPages, MAX_LLM_IMAGES);
+  const dataUrls: string[] = [];
+  for (let p = 1; p <= pageCount; p++) {
+    onProgress(`LLM görseli hazırlanıyor (${p}/${pageCount})`, p / pageCount);
+    const page = await doc.getPage(p);
+    const initial = page.getViewport({ scale: 1 });
+    const scale = Math.min(1, MAX_LLM_IMAGE_DIMENSION / Math.max(initial.width, initial.height));
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('PDF sayfası görsele dönüştürülemedi.');
+    await page.render({ canvasContext: context, viewport }).promise;
+    dataUrls.push(canvas.toDataURL('image/jpeg', 0.82));
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  return { dataUrls, omittedPages: Math.max(0, doc.numPages - pageCount) };
+}
+
+function bitmapToJpegDataUrl(bitmap: ImageBitmap): string {
+  const scale = Math.min(1, MAX_LLM_IMAGE_DIMENSION / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Görsel modele hazırlanamadı.');
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+  canvas.width = 0;
+  canvas.height = 0;
+  return dataUrl;
+}
 
 /** Sistem parametreleri ekranından yönetilir (/api/meta → extraction). Ortam değişkenleri yalnızca yedek değerdir. */
 export interface ExtractionConfig {

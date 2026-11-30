@@ -51,6 +51,8 @@ public class LlmGateway {
 
     public LlmClient serverClient() { return serverClient; }
 
+    public boolean supportsImages(LlmRequest request) { return clientFor(request).supportsImages(); }
+
     /** Sistem parametreleri ekranından değiştirilebilir. */
     public void setMaxAttempts(int maxAttempts) { this.maxAttempts = Math.max(1, maxAttempts); }
 
@@ -132,6 +134,40 @@ public class LlmGateway {
             }
             attempt++;
         }
+    }
+
+    /** Kayıt tutmayan tek seferlik çağrının sonucu (test ekranı için). */
+    public record AdHocResult(JsonNode json, String rawOutput, List<String> errors, String model, long durationMs,
+                              int attempts, String client) {
+        public boolean valid() { return json != null && errors.isEmpty(); }
+    }
+
+    /**
+     * Review/kayıt olmadan tek seferlik çağrı: şema doğrulaması ve onarım denemesi aynıdır, ama LlmCall yazılmaz.
+     * İstemci hatası (bağlantı, yetki) LlmFailure olarak fırlatılır; şemaya uymayan çıktı hata listesiyle döner.
+     */
+    public AdHocResult completeAdHoc(LlmRequest request) {
+        LlmRequest next = request;
+        long total = 0;
+        String raw = null, model = null;
+        List<String> errors = List.of();
+        LlmClient client = clientFor(request);
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            LlmResponse res;
+            try {
+                res = client.complete(next);
+            } catch (Exception e) {
+                throw new LlmFailure("LLM çağrısı başarısız: " + e.getMessage());
+            }
+            total += res.durationMs();
+            raw = res.text();
+            model = res.model();
+            StructuredOutput.Result r = StructuredOutput.parse(raw, request.schema());
+            if (r.valid()) return new AdHocResult(r.json(), raw, List.of(), model, total, attempt, client.name());
+            errors = r.errors();
+            next = request.withRepair(raw, errors);
+        }
+        return new AdHocResult(null, raw, errors, model, total, maxAttempts, client.name());
     }
 
     /** Tarayıcının ürettiği çıktıyı kaydeder; doğrulama akış devam ettiğinde yapılır. */

@@ -16,7 +16,15 @@ public record TmProperties(
         Llm llm,
         Embedding embedding,
         BrowserLlm browserLlm,
-        Security security) {
+        Security security,
+        Knowledge knowledge) {
+
+    /** autoSeed (varsayılan true): açılışta global ham dosyalar normalize edilir. autoEnrich (varsayılan true): ardından LLM ile zenginleştirilir. */
+    public record Knowledge(Boolean autoSeed, Boolean autoEnrich) {
+        public boolean seedOn() { return autoSeed == null || autoSeed; }
+
+        public boolean enrichOn() { return autoEnrich == null || autoEnrich; }
+    }
 
     public record Db(String dialect) {
     }

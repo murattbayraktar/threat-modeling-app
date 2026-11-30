@@ -1,0 +1,11 @@
+{
+  "sources": [
+    {
+      "file": "owasp-llm-top10-2025.csv",
+      "format": "csv",
+      "source": "OWASP_LLM_TOP10",
+      "idPrefix": "",
+      "reference": "https://genai.owasp.org/llm-top-10/"
+    }
+  ]
+}

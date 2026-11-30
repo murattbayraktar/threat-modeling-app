@@ -114,30 +114,10 @@ public final class Stages {
                 s.store().putArtifact(r.id(), ArtifactKind.MODEL_EXTRACTION_OUTPUT, Json.write(empty));
                 return StageResult.done("Metin yok; LLM çağrılmadı", Map.of("components", 0));
             }
-            int maxChars = s.settings().maxChars(r.llmMode());
-            StringBuilder text = new StringBuilder();
-            boolean truncated = false;
-            for (ParsedDocument d : docs) {
-                for (ParsedDocument.Section sec : d.sections()) {
-                    String block = "[" + d.documentKey() + "#" + sec.id() + "] " + sec.heading() + "\n" + sec.text() + "\n\n";
-                    if (text.length() + block.length() > maxChars) {
-                        truncated = true;
-                        break;
-                    }
-                    text.append(block);
-                }
-            }
-            PromptLibrary.Prompt p = s.prompts().get("model-extraction.v1");
-            ObjectNode input = Json.MAPPER.createObjectNode();
-            input.put("systemName", r.title());
-            input.set("documents", Json.toTree(docs));
-            input.set("intake", Json.toTree(r.intakeAnswers()));
-            String note = analystNote(r);
-            LlmRequest req = new LlmRequest(LlmTask.MODEL_EXTRACTION, p.version(), p.system(),
-                    p.renderUser(Map.of("systemName", r.title(), "intake", Json.write(intakeView(r)),
-                            "analystNote", note.isBlank() ? "-" : note, "documents", text.toString().strip())),
-                    "model_extraction", SchemaRegistry.load(SchemaRegistry.MODEL_EXTRACTION), s.settings().temperature(),
-                    null, input);
+            ModelExtractionPrompt.Built built = ModelExtractionPrompt.build(s.prompts(), r.title(), docs, intakeView(r),
+                    r.intakeAnswers(), analystNote(r), s.settings().maxChars(r.llmMode()), s.settings().temperature());
+            LlmRequest req = built.request();
+            boolean truncated = built.truncated();
             LlmGateway.Outcome o = s.llm().call(r.id(), stage(), "model", r.llmMode(), req);
             if (o instanceof LlmGateway.Deferred d) {
                 return StageResult.waitLlm("Model çıkarımı tarayıcı LLM'inde bekleniyor", Map.of("llmCallId", d.call().id()));
@@ -375,6 +355,7 @@ public final class Stages {
                         Map<String, Object> x = new LinkedHashMap<>();
                         x.put("id", k.id());
                         x.put("source", k.source());
+                        x.put("scope", k.scope());
                         x.put("title", k.title());
                         x.put("text", k.text());
                         x.put("mitigation", k.mitigation());
@@ -392,7 +373,8 @@ public final class Stages {
         private static String sourcesText(List<Map<String, Object>> sources) {
             StringBuilder sb = new StringBuilder();
             for (Map<String, Object> m : sources) {
-                sb.append(m.get("id")).append(" | ").append(m.get("source")).append(" | ").append(m.get("title"))
+                sb.append(m.get("id")).append(" | ").append(m.get("source"))
+                        .append("BANK".equals(m.get("scope")) ? " [BANKA EMSALİ]" : "").append(" | ").append(m.get("title"))
                         .append(" | ").append(Text.truncate(String.valueOf(m.get("mitigation")), 240))
                         .append(" | ilgili adaylar: ").append(m.get("candidateIds")).append('\n');
             }

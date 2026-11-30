@@ -7,5 +7,7 @@ public interface LlmClient {
 
     String model();
 
+    default boolean supportsImages() { return false; }
+
     LlmResponse complete(LlmRequest request) throws Exception;
 }
