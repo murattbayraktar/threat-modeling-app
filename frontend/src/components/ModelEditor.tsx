@@ -4,6 +4,7 @@ import type { Component, DataFlow, ModelView, SystemModel, ValidationIssue } fro
 import { AUTH_LABEL, COMPONENT_TYPE_LABEL, DATA_CLASS_LABEL, ZONE_LABEL, fmtDate } from '../lib/labels';
 import { useMeta } from '../lib/useMeta';
 import ArchitectureDiagram from './ArchitectureDiagram';
+import { useUnsaved } from '../lib/unsaved';
 
 /*
  * Mimari model doğrulama ekranı (diyagram merkezli):
@@ -42,6 +43,7 @@ export default function ModelEditor({ reviewId, version, onChanged }: { reviewId
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<ListTab>('components');
   const inspectorRef = useRef<HTMLDivElement>(null);
+  useUnsaved(dirty || json !== null || note.trim() !== '');
 
   useEffect(() => {
     api.model(reviewId).then((v) => {
@@ -147,7 +149,13 @@ export default function ModelEditor({ reviewId, version, onChanged }: { reviewId
     if (dirty || json !== null) await api.saveModel(reviewId, json !== null ? JSON.parse(json) : model!);
     await api.approveModel(reviewId);
   });
-  const reject = () => act(() => api.rejectModel(reviewId, note));
+  const reject = () => {
+    if ((dirty || json !== null) && !confirm('Yeniden çıkarım, kaydedilmemiş model değişikliklerini siler. Devam edilsin mi?')) return;
+    act(async () => {
+      await api.rejectModel(reviewId, note);
+      setNote('');
+    });
+  };
   const back = () => {
     if (!confirm('Modele dönülürse mevcut tehditler ve uzman kararları silinir. Devam edilsin mi?')) return;
     act(() => api.backToModel(reviewId));

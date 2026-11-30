@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import type { Decision, Mitigation, ReviewDetail, Stride, SystemModel, ThreatView } from '../api/types';
 import { DECISION_LABEL, LEVEL_LABEL, SOURCE_LABEL, STRIDE_LABEL, STRIDE_SHORT, decisionClass, levelClass } from '../lib/labels';
+import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 
 /** Uzman incelemesi: tehditleri kabul/red/yanlış pozitif olarak işaretleme, risk ve önlem düzenleme. */
 export default function ThreatReview({ detail, version, onChanged }: { detail: ReviewDetail; version: number; onChanged: () => void }) {
@@ -13,6 +14,9 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
   const [model, setModel] = useState<SystemModel | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Artırıldığında detay paneli sunucudaki güncel değerlerle yeniden kurulur
+  const [revision, setRevision] = useState(0);
+  const [detailDirty, setDetailDirty] = useState(false);
 
   const load = () => api.threats(reviewId).then(setThreats);
   useEffect(() => {
@@ -42,12 +46,17 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
       const updated = await api.updateThreat(reviewId, t.id, u);
       setThreats((prev) => prev.map((x) => (x.id === t.id ? updated : x)));
       onChanged();
+      return true;
     } catch (e) {
       setError((e as Error).message);
+      return false;
     }
   }
 
   async function complete() {
+    if (!confirmDiscard()) return;
+    setRevision((v) => v + 1);
+    setAdding(false);
     setError(null);
     try {
       await api.completeReview(reviewId);
@@ -58,9 +67,25 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
   }
 
   async function bulkAccept() {
-    const pending = shown.filter((t) => t.decision === 'PENDING');
-    if (!confirm(`${pending.length} tehdit kabul edilecek. Devam edilsin mi?`)) return;
+    const waiting = shown.filter((t) => t.decision === 'PENDING');
+    // AI'ın uygulanmaz bulduğu tehditler toplu kabule girmez; tek tek değerlendirilir
+    const pending = waiting.filter((t) => t.ai.applicable);
+    const skipped = waiting.length - pending.length;
+    const skippedText = skipped ? `AI'ın uygulanmaz bulduğu ${skipped} tehdit hariç tutulacak; bunları tek tek değerlendirin.` : '';
+    if (pending.length === 0) {
+      alert(['Toplu kabul edilecek bekleyen tehdit yok.', skippedText].filter(Boolean).join('\n\n'));
+      return;
+    }
+    // Açık düzenlemesi olan tehdit de listedeyse, düzenlemenin kabule girmeyeceği söylenir
+    const losesEdit = detailDirty && pending.some((t) => t.id === sel?.id);
+    const editText = losesEdit ? `${sel.code} üzerindeki kaydedilmemiş düzenleme kaybolacak.` : '';
+    if (!confirm([`${pending.length} tehdit kabul edilecek.`, skippedText, editText, 'Devam edilsin mi?'].filter(Boolean).join('\n\n'))) return;
+    if (losesEdit) setRevision((v) => v + 1);
     for (const t of pending) await update(t, { decision: 'ACCEPTED' });
+  }
+
+  function selectThreat(id: string) {
+    if (id !== sel?.id && confirmDiscard()) setSelected(id);
   }
 
   return (
@@ -82,7 +107,7 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
         <div className="row no-print">
           <button className="btn success" onClick={complete}>İncelemeyi tamamla ve rapor üret</button>
           <button className="btn" onClick={bulkAccept}>Filtredeki bekleyenleri kabul et</button>
-          <button className="btn" onClick={() => setAdding(!adding)}>+ Manuel tehdit</button>
+          <button className="btn" onClick={() => { if (!adding || confirmDiscard()) setAdding(!adding); }}>+ Manuel tehdit</button>
         </div>
       )}
       {adding && model && <NewThreatForm model={model} onCancel={() => setAdding(false)} onSave={async (n) => {
@@ -114,7 +139,7 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
               <thead><tr><th>ID</th><th>Tehdit</th><th>Hedef</th><th>STRIDE</th><th>Risk</th><th>Skor</th><th>Karar</th></tr></thead>
               <tbody>
                 {shown.map((t) => (
-                  <tr key={t.id} className={'clickable' + (sel?.id === t.id ? ' selected' : '')} onClick={() => setSelected(t.id)}>
+                  <tr key={t.id} className={'clickable' + (sel?.id === t.id ? ' selected' : '')} onClick={() => selectThreat(t.id)}>
                     <td className="muted">{t.code}</td>
                     <td style={{ minWidth: 260 }}>
                       <strong>{t.title}</strong>
@@ -136,13 +161,19 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
             </table>
           </div>
         </section>
-        {sel && <ThreatDetail key={sel.id} threat={sel} editable={editable} onUpdate={(u) => update(sel, u)} />}
+        {sel && <ThreatDetail key={`${sel.id}:${revision}`} threat={sel} editable={editable} onUpdate={(u) => update(sel, u)}
+          onSaved={() => setRevision((v) => v + 1)}
+          // Düzenleme başlayınca seçim sabitlenir; filtre değişince panel başka tehdide geçmez
+          onDirtyChange={(d) => { setDetailDirty(d); if (d) setSelected(sel.id); }} />}
       </div>
     </div>
   );
 }
 
-function ThreatDetail({ threat: t, editable, onUpdate }: { threat: ThreatView; editable: boolean; onUpdate: (u: Parameters<typeof api.updateThreat>[2]) => void }) {
+function ThreatDetail({ threat: t, editable, onUpdate, onSaved, onDirtyChange }: {
+  threat: ThreatView; editable: boolean; onUpdate: (u: Parameters<typeof api.updateThreat>[2]) => Promise<boolean>;
+  onSaved: () => void; onDirtyChange: (dirty: boolean) => void;
+}) {
   const [title, setTitle] = useState(t.title);
   const [description, setDescription] = useState(t.description);
   const [l, setL] = useState<number | ''>(t.expert.likelihood ?? '');
@@ -153,28 +184,49 @@ function ThreatDetail({ threat: t, editable, onUpdate }: { threat: ThreatView; e
   const textChanged = title !== t.title || description !== t.description;
   const riskChanged = (l !== '' && l !== t.expert.likelihood) || (i !== '' && i !== t.expert.impact);
   const mitChanged = JSON.stringify(mitigations) !== JSON.stringify(t.mitigations);
+  const overridden = t.expert.likelihood != null || t.expert.impact != null;
+  const rationaleChanged = (riskChanged || overridden) && rationale !== (t.expert.rationale ?? '');
+  const noteChanged = note !== (t.expert.note ?? '');
+  const edited = textChanged || riskChanged || mitChanged || rationaleChanged;
+  const dirty = editable && (edited || noteChanged);
+  useUnsaved(dirty);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty]);
 
-  function decide(decision: Decision) {
-    onUpdate({
+  /** decision verilmezse yalnızca düzenlemeler kaydedilir, karar değişmez. */
+  async function save(decision?: Decision) {
+    const ok = await onUpdate({
       decision,
       title: textChanged ? title : undefined,
       description: textChanged ? description : undefined,
       likelihood: riskChanged && l !== '' ? l : undefined,
       impact: riskChanged && i !== '' ? i : undefined,
-      rationale: riskChanged ? rationale : undefined,
+      rationale: riskChanged || rationaleChanged ? rationale : undefined,
       mitigations: mitChanged ? mitigations : undefined,
-      note: note || undefined,
+      note: noteChanged ? note : note || undefined,
     });
+    if (ok) onSaved();
+  }
+
+  /** Yalnızca risk alanlarını sıfırlar; paneldeki diğer düzenlemeler korunur. */
+  async function resetRisk() {
+    if (await onUpdate({ resetRisk: true })) {
+      setL('');
+      setI('');
+    }
   }
 
   const sys = t.system;
   return (
-    <aside className="side-panel card stack" aria-label="Tehdit detayı">
+    <aside className="side-panel card stack threat-detail" aria-label="Tehdit detayı">
       <div className="row" style={{ gap: 6 }}>
         <span className="pill gray">{t.code}</span>
         <span className="pill gray">{STRIDE_LABEL[t.stride]}</span>
         <span className={levelClass(t.level)}>{LEVEL_LABEL[t.level ?? ''] ?? '–'}</span>
         <span className={decisionClass(t.decision)}>{DECISION_LABEL[t.decision]}</span>
+        {dirty && <span className="pill orange">Kaydedilmemiş değişiklik</span>}
       </div>
       {editable ? <input value={title} onChange={(e) => setTitle(e.target.value)} style={{ fontWeight: 600 }} aria-label="Başlık" /> : <h2 style={{ margin: 0 }}>{t.title}</h2>}
       <div className="small muted">Hedef: {t.targetName} ({t.targetId}) {t.ruleId && `· Kural ${t.ruleId}`}</div>
@@ -182,6 +234,12 @@ function ThreatDetail({ threat: t, editable, onUpdate }: { threat: ThreatView; e
 
       {!t.ai.applicable && <div className="notice warn small">AI bu tehdidi uygulanmaz buldu: {t.ai.notApplicableReason}</div>}
       {t.ai.attackScenario && <div className="small"><strong>Saldırı senaryosu (AI):</strong> {t.ai.attackScenario}</div>}
+      {t.ai.assumptions?.length > 0 && (
+        <div className="small">
+          <strong>AI varsayımları (doğrulayın):</strong>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{t.ai.assumptions.map((a, idx) => <li key={idx}>{a}</li>)}</ul>
+        </div>
+      )}
 
       <div className="stack soft-box" style={{ gap: 6 }}>
         <strong className="small">Üç ayrı değer</strong>
@@ -214,8 +272,8 @@ function ThreatDetail({ threat: t, editable, onUpdate }: { threat: ThreatView; e
             <label className="field">Olasılık<select value={l} onChange={(e) => setL(e.target.value ? Number(e.target.value) : '')}><option value="">Sistem</option>{[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
             <label className="field">Etki<select value={i} onChange={(e) => setI(e.target.value ? Number(e.target.value) : '')}><option value="">Sistem</option>{[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
           </div>
-          {riskChanged && <textarea rows={2} placeholder="Değişiklik gerekçesi (zorunlu)" value={rationale} onChange={(e) => setRationale(e.target.value)} />}
-          {(t.expert.likelihood != null || t.expert.impact != null) && <button className="btn small link" onClick={() => onUpdate({ resetRisk: true })}>Sistem değerine dön</button>}
+          {(riskChanged || overridden) && <textarea rows={2} placeholder="Değişiklik gerekçesi (zorunlu)" value={rationale} onChange={(e) => setRationale(e.target.value)} />}
+          {overridden && <button className="btn small link" onClick={resetRisk}>Sistem değerine dön</button>}
         </div>
       )}
 
@@ -263,15 +321,16 @@ function ThreatDetail({ threat: t, editable, onUpdate }: { threat: ThreatView; e
       {editable && (
         <>
           <textarea rows={2} placeholder="Analist notu" value={note} onChange={(e) => setNote(e.target.value)} />
-          <div className="row">
-            <button className="btn success" onClick={() => decide('ACCEPTED')}>{textChanged || riskChanged || mitChanged ? 'Düzenleyerek kabul et' : 'Kabul et'}</button>
-            <button className="btn" onClick={() => decide('REJECTED')}>Reddet</button>
-            <button className="btn" onClick={() => decide('FALSE_POSITIVE')}>Yanlış pozitif</button>
-            {t.decision !== 'PENDING' && <button className="btn small link" onClick={() => decide('PENDING')}>Kararı geri al</button>}
+          <div className="row threat-actions">
+            <button className="btn success" onClick={() => save('ACCEPTED')}>{edited ? 'Düzenleyerek kabul et' : 'Kabul et'}</button>
+            <button className="btn" onClick={() => save('REJECTED')}>Reddet</button>
+            <button className="btn" onClick={() => save('FALSE_POSITIVE')}>Yanlış pozitif</button>
+            <button className="btn" disabled={!dirty} onClick={() => save()}>Kaydet</button>
+            {t.decision !== 'PENDING' && <button className="btn small link" onClick={() => save('PENDING')}>Kararı geri al</button>}
           </div>
         </>
       )}
-      {t.expert.decidedBy && <div className="small muted">Son karar: {t.expert.decidedBy} · {t.expert.decidedAt && new Date(t.expert.decidedAt).toLocaleString('tr-TR')}</div>}
+      {t.expert.decidedBy && <div className="small muted">{t.decision === 'PENDING' ? 'Son düzenleme' : 'Son karar'}: {t.expert.decidedBy} · {t.expert.decidedAt && new Date(t.expert.decidedAt).toLocaleString('tr-TR')}</div>}
     </aside>
   );
 }
@@ -286,6 +345,7 @@ function NewThreatForm({ model, onSave, onCancel }: { model: SystemModel; onSave
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [mitigation, setMitigation] = useState('');
+  useUnsaved(!!(title || description || mitigation));
   return (
     <section className="card stack">
       <h2 style={{ margin: 0 }}>Manuel tehdit</h2>

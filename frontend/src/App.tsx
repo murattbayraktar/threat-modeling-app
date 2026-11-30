@@ -13,6 +13,7 @@ import MetricsView from './pages/MetricsView';
 import Playground from './pages/Playground';
 import SystemSettingsPage from './pages/SystemSettingsPage';
 import { setWebLlmConfigUrl } from './lib/webllm';
+import { useUnsavedGuard } from './lib/unsaved';
 
 const MENU_KEY = 'tm-menu-collapsed';
 
@@ -29,6 +30,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [user, setUser] = useState(currentUser());
   const [menuCollapsed, setMenuCollapsed] = useState(readMenuCollapsed);
+  useUnsavedGuard();
 
   useEffect(() => {
     try {

@@ -261,6 +261,10 @@ public class ReviewService {
         ModelVersion approved = v.approve(user, Clock.now());
         store.updateModelVersion(approved);
         audit(id, user, "MODEL_APPROVED", "Model v" + v.version() + " onaylandı");
+        // Onaylanan modelden sonraki her çıktı yeniden üretilir; önceki bir modelden kalan çıktı kullanılmaz
+        orchestrator.resetFrom(id, Stage.THREAT_CANDIDATES);
+        orchestrator.completeAnalystStep(id, Stage.MODEL_REVIEW, "Model v" + v.version() + " onaylandı (" + user + ")",
+                Map.of("version", v.version()));
         orchestrator.trigger(id);
         return approved;
     }
@@ -290,6 +294,7 @@ public class ReviewService {
                 approved.issues(), user, Clock.now(), null, null);
         store.insertModelVersion(v);
         audit(id, user, "BACK_TO_MODEL", "Modele dönüldü; mevcut tehditler ve kararlar silindi");
+        orchestrator.awaitAnalyst(id, Stage.MODEL_REVIEW, "Analistin modeli onaylaması bekleniyor");
         orchestrator.trigger(id);
         return v;
     }
