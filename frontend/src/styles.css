@@ -29,7 +29,10 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 /* Yerleşim: üstte ince kırmızı marka çizgisi, solda beyaz menü */
 .layout { display: flex; flex-wrap: wrap; min-height: 100vh; border-top: 3px solid var(--brand); }
 .side { flex: 1 1 210px; max-width: 244px; background: var(--card); border-right: 1px solid var(--line); padding: 18px 12px; display: flex; flex-direction: column; gap: 2px; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 22px; }
+.side-head { display: flex; align-items: center; gap: 6px; padding-bottom: 18px; }
+.menu-toggle { flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: none; border-radius: 6px; background: none; color: var(--ink-2); cursor: pointer; }
+.menu-toggle:hover { background: var(--line-2); color: var(--ink); }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand-mark { width: 32px; height: 32px; border-radius: 8px; background: var(--brand); display: grid; place-items: center; flex: none; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
 .brand-text strong { font-size: 15px; color: var(--ink); font-weight: 700; letter-spacing: -.01em; }
@@ -45,6 +48,18 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 .side-foot .kv { display: flex; justify-content: space-between; gap: 8px; }
 .side-foot .kv b { font-weight: 600; color: var(--ink-2); text-align: right; overflow-wrap: anywhere; }
 .side-foot input { width: 100%; margin-top: 4px; }
+/* Daraltılmış menü: yalnızca ikonlar; etiketler ekran okuyucular için DOM'da kalır */
+.side.collapsed { flex: 0 0 60px; padding-left: 8px; padding-right: 8px; align-items: center; }
+.side.collapsed .brand, .side.collapsed .side-foot { display: none; }
+.side.collapsed .nav { width: 40px; height: 38px; padding: 0; justify-content: center; }
+.side.collapsed .nav.active::before { left: -8px; }
+.side.collapsed .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.side.collapsed .nav-group { width: 24px; height: 1px; padding: 0; margin: 8px 0; overflow: hidden; background: var(--line); color: transparent; }
+@media (max-width: 620px) {
+  .side.collapsed { flex-basis: 100%; max-width: none; flex-direction: row; flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; border-right: none; border-bottom: 1px solid var(--line); }
+  .side.collapsed .side-head { padding-bottom: 0; }
+  .side.collapsed .nav-group, .side.collapsed .nav.active::before { display: none; }
+}
 .main { flex: 999 1 560px; min-width: 0; padding: 26px 30px 56px; display: flex; flex-direction: column; gap: 18px; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; box-shadow: var(--shadow); }
@@ -60,7 +75,7 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 
 .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 6px; font: 500 14px inherit; font-family: inherit; border: 1px solid #cfd3d8; background: #fff; color: var(--ink); cursor: pointer; min-height: 38px; text-decoration: none; transition: background .12s, border-color .12s; }
 .btn:hover { background: var(--panel); border-color: #b9bec5; }
-.btn:focus-visible, .tab:focus-visible, .nav:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.btn:focus-visible, .tab:focus-visible, .nav:focus-visible, .menu-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
 .btn.primary:hover { background: var(--brand-dark); border-color: var(--brand-dark); }

@@ -14,10 +14,29 @@ import Playground from './pages/Playground';
 import SystemSettingsPage from './pages/SystemSettingsPage';
 import { setWebLlmConfigUrl } from './lib/webllm';
 
+const MENU_KEY = 'tm-menu-collapsed';
+
+function readMenuCollapsed(): boolean {
+  try {
+    return localStorage.getItem(MENU_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [user, setUser] = useState(currentUser());
+  const [menuCollapsed, setMenuCollapsed] = useState(readMenuCollapsed);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(MENU_KEY, menuCollapsed ? '1' : '0');
+    } catch {
+      // depolama kapalıysa tercih yalnızca bu oturumda geçerli olur
+    }
+  }, [menuCollapsed]);
 
   useEffect(() => {
     const load = () =>
@@ -35,25 +54,39 @@ export default function App() {
   return (
     <MetaContext.Provider value={meta}>
       <div className="layout">
-        <nav className="side" aria-label="Ana menü">
-          <div className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
-                <path d="M9 12l2 2 4-4" />
+        <nav className={'side' + (menuCollapsed ? ' collapsed' : '')} aria-label="Ana menü">
+          <div className="side-head">
+            <button
+              type="button"
+              className="menu-toggle"
+              onClick={() => setMenuCollapsed((c) => !c)}
+              aria-expanded={!menuCollapsed}
+              aria-label={menuCollapsed ? 'Menüyü göster' : 'Menüyü gizle'}
+              title={menuCollapsed ? 'Menüyü göster' : 'Menüyü gizle'}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h16" />
               </svg>
-            </span>
-            <span className="brand-text">
-              <strong>TM Asistan</strong>
-              <span>Threat modeling</span>
-            </span>
+            </button>
+            <div className="brand">
+              <span className="brand-mark" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+                  <path d="M9 12l2 2 4-4" />
+                </svg>
+              </span>
+              <span className="brand-text">
+                <strong>TM Asistan</strong>
+                <span>Threat modeling</span>
+              </span>
+            </div>
           </div>
           <div className="nav-group">İnceleme</div>
           <NavItem to="/" end icon="list">İncelemeler</NavItem>
           <NavItem to="/new" icon="plus">Yeni inceleme</NavItem>
           <div className="nav-group">Bilgi ve kurallar</div>
           <NavItem to="/knowledge" end icon="book">Bilgi tabanı (RAG)</NavItem>
-          <NavItem to="/knowledge/bank" icon="book">Banka geçmiş review'ları</NavItem>
+          <NavItem to="/knowledge/bank" icon="history">Banka geçmiş review'ları</NavItem>
           <NavItem to="/rules" icon="rules">Kurallar ve risk</NavItem>
           <NavItem to="/metrics" icon="chart">İzleme metrikleri</NavItem>
           <div className="nav-group">Yönetim</div>
@@ -103,19 +136,20 @@ const ICONS: Record<string, JSX.Element> = {
   list: <><path d="M8 6h12M8 12h12M8 18h12" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></>,
   plus: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8v8M8 12h8" /></>,
   book: <><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 19V5" /><path d="M9 7h6" /></>,
+  history: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></>,
   rules: <><path d="M5 4h14v16H5z" /><path d="M9 9l2 2 4-4M9 15h6" /></>,
   chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
   flask: <><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /><path d="M8 15h8" /></>,
   settings: <><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>,
 };
 
-function NavItem({ to, end, icon, children }: { to: string; end?: boolean; icon: string; children: React.ReactNode }) {
+function NavItem({ to, end, icon, children }: { to: string; end?: boolean; icon: string; children: string }) {
   return (
-    <NavLink to={to} end={end} className={({ isActive }) => 'nav' + (isActive ? ' active' : '')}>
+    <NavLink to={to} end={end} title={children} className={({ isActive }) => 'nav' + (isActive ? ' active' : '')}>
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {ICONS[icon]}
       </svg>
-      {children}
+      <span className="nav-label">{children}</span>
     </NavLink>
   );
 }
