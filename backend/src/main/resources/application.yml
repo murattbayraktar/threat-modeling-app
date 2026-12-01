@@ -1,5 +1,6 @@
 server:
-  port: 8080
+  # Railway gibi platformlar dinlenecek portu PORT ortam değişkeniyle verir.
+  port: ${PORT:8080}
 
 spring:
   application:

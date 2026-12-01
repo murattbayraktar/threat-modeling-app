@@ -1,0 +1,10 @@
+.git
+.run
+**/node_modules
+**/target
+**/dist
+**/*.db
+backend/data
+frontend/.env
+frontend/public/webllm-config.json
+**/.DS_Store
