@@ -98,16 +98,16 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
 
   return (
     <div className="stack">
-      <div className="grid">
-        <div className="card stack"><span className="muted small">Risk dağılımı</span>
+      <div className="card summary">
+        <div className="row"><span className="muted small">Risk dağılımı</span>
           <div className="row" style={{ gap: 4 }}>{['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((l) => <span key={l} className={levelClass(l)}>{byLevel(l)} {LEVEL_LABEL[l].toLowerCase()}</span>)}</div>
         </div>
-        <div className="card stack"><span className="muted small">STRIDE dağılımı</span>
-          <div className="row" style={{ gap: 4 }}>{Object.keys(STRIDE_SHORT).map((s) => <span key={s} className="pill gray">{STRIDE_SHORT[s]} {threats.filter((t) => t.stride === s).length}</span>)}</div>
+        <div className="row"><span className="muted small">STRIDE dağılımı</span>
+          <div className="row" style={{ gap: 4 }}>{Object.keys(STRIDE_SHORT).map((s) => <span key={s} className="pill gray" title={STRIDE_LABEL[s]}>{STRIDE_SHORT[s]} {threats.filter((t) => t.stride === s).length}</span>)}</div>
         </div>
-        <div className="card stack"><span className="muted small">Analist kararı</span>
-          <strong style={{ fontSize: 20 }}>{decided} / {threats.length}</strong>
-          <div className="meter"><div style={{ width: `${pct}%` }} /></div>
+        <div className="row"><span className="muted small">Analist kararı</span>
+          <strong>{decided} / {threats.length}</strong>
+          <div className="meter" style={{ width: 90 }}><div style={{ width: `${pct}%` }} /></div>
         </div>
       </div>
       {editable && (
@@ -135,7 +135,7 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
       <div className="split">
         <section className="grow card flush">
           <div className="card-head">
-            <div className="row">
+            <div className="row threat-filters">
               <select aria-label="Risk filtresi" value={filters.level} onChange={(e) => setFilters({ ...filters, level: e.target.value })}>
                 <option value="">Tüm riskler</option>{Object.keys(LEVEL_LABEL).map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
               </select>
@@ -149,13 +149,13 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
             </div>
           </div>
           <div className="scroll-x">
-            <table className="tbl">
+            <table className="tbl threat-list">
               <thead><tr><th>ID</th><th>Tehdit</th><th>Hedef</th><th>STRIDE</th><th>Risk</th><th>Skor</th><th>Karar</th></tr></thead>
               <tbody>
                 {shown.map((t) => (
                   <tr key={t.id} className={'clickable' + (sel?.id === t.id ? ' selected' : '')} onClick={() => selectThreat(t.id)}>
                     <td className="muted">{t.code}</td>
-                    <td style={{ minWidth: 260 }}>
+                    <td style={{ minWidth: 180 }}>
                       {/* Klavye erişimi: Enter/Boşluk tıklaması satırın onClick'ine yükselir */}
                       <button type="button" className="row-select" aria-current={sel?.id === t.id ? 'true' : undefined}>{t.title}</button>
                       <div className="row" style={{ gap: 4, marginTop: 2 }}>
