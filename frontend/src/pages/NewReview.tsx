@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { LlmMode, Sample } from '../api/types';
 import { canSendSourceImage, extractInBrowser, extractionConfigFromMeta, needsBrowserExtraction, prepareSourceImagesForLlm } from '../lib/browserExtract';
-import { PROJECT_TYPE_LABEL } from '../lib/labels';
+import { AUTH_LABEL, DATA_CLASSIFICATION_LABEL, PROJECT_TYPE_LABEL, extractionLabel } from '../lib/labels';
 import { useMeta } from '../lib/useMeta';
 import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 import { ACCEPT, MAX_FILE_MB, MAX_TOTAL_MB, checkFiles, type AcceptedFile } from '../lib/uploadRules';
@@ -114,7 +114,7 @@ export default function NewReview() {
           update(i, { message: `${m}${ratio !== undefined ? ` %${Math.round(ratio * 100)}` : ''}` }), xcfg);
         if (r && r.text.trim()) {
           out[f.file.name] = { text: r.text, method: r.method };
-          update(i, { status: 'done', text: r.text, method: r.method, message: `${r.text.length} karakter (${r.method})` });
+          update(i, { status: 'done', text: r.text, method: r.method, message: `${r.text.length} karakter (${extractionLabel(`client:${r.method}`)})` });
         } else {
           update(i, { status: 'done', message: 'Metin bulunamadı' });
         }
@@ -225,15 +225,14 @@ export default function NewReview() {
               </label>
               <label className="field">Veri sınıfı
                 <select value={dataClassification} onChange={(e) => setDataClassification(e.target.value)}>
-                  <option value="GIZLI">Gizli</option><option value="KISISEL">Kişisel veri</option>
-                  <option value="KURUM_ICI">Kurum içi</option><option value="ACIK">Açık</option>
+                  {Object.entries(DATA_CLASSIFICATION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               </label>
             </div>
           </section>
           <section className="card stack">
             <h2>Ön sorular</h2>
-            <span className="muted small">Cevaplar model çıkarımında bağlam olarak kullanılır ve kurallarda review.answers.* olarak okunabilir.</span>
+            <span className="muted small">Cevaplar model çıkarımında bağlam olarak kullanılır; tehdit ve risk kuralları da bu cevaplara bakabilir.</span>
             {([
               ['internetFacing', 'İnternete açık bir bileşen var mı?'],
               ['personalData', 'Müşteri veya kişisel veri işleniyor mu?'],
@@ -249,7 +248,7 @@ export default function NewReview() {
             ))}
             <label className="field">Kimlik doğrulama yöntemi
               <select value={answers.authMethod} onChange={(e) => setAnswers({ ...answers, authMethod: e.target.value })}>
-                {['UNKNOWN', 'OAUTH2', 'JWT', 'MTLS', 'SSO', 'API_KEY'].map((a) => <option key={a} value={a}>{a === 'UNKNOWN' ? 'Bilinmiyor' : a}</option>)}
+                {['UNKNOWN', 'OAUTH2', 'JWT', 'MTLS', 'SSO', 'API_KEY'].map((a) => <option key={a} value={a}>{AUTH_LABEL[a]}</option>)}
               </select>
             </label>
           </section>
@@ -320,7 +319,7 @@ export default function NewReview() {
           {samples.length > 0 && (
             <section className="card stack">
               <h2 style={{ margin: 0 }}>Örnek projeler</h2>
-              <span className="muted small">datasets/sample-projects altındaki örneklerle akışı deneyin. Seçili LLM modu kullanılır.</span>
+              <span className="muted small">Hazır örnek projelerle akışı deneyin. Seçili LLM modu kullanılır.</span>
               <ErrorNotice message={sampleError} />
               {samples.map((s) => (
                 <div key={s.name} className="row between" style={{ borderTop: '1px solid var(--line-2)', paddingTop: 8 }}>

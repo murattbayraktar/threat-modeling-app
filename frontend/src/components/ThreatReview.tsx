@@ -41,6 +41,7 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
   const sel = threats.find((t) => t.id === selected) ?? shown[0];
   const decided = threats.filter((t) => t.decision !== 'PENDING').length;
   const pct = threats.length ? Math.round((decided / threats.length) * 100) : 0;
+  const pendingCount = threats.length - decided;
   const byLevel = (l: string) => threats.filter((t) => t.level === l && t.decision !== 'REJECTED' && t.decision !== 'FALSE_POSITIVE').length;
 
   async function update(t: ThreatView, u: Parameters<typeof api.updateThreat>[2], onError = (message: string) => setDetailError({ id: t.id, message })) {
@@ -111,9 +112,15 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
       </div>
       {editable && (
         <div className="row no-print">
-          <button className="btn success" onClick={complete}>İncelemeyi tamamla ve rapor üret</button>
+          <button className="btn success" onClick={complete} disabled={pendingCount > 0} aria-describedby={pendingCount > 0 ? 'complete-blocked' : undefined}>İncelemeyi tamamla ve rapor üret</button>
           <button className="btn" onClick={bulkAccept}>Filtredeki bekleyenleri kabul et</button>
           <button className="btn" onClick={() => { if (!adding || confirmDiscard()) setAdding(!adding); }}>+ Manuel tehdit</button>
+          {pendingCount > 0 && (
+            <span className="small muted">
+              <span id="complete-blocked">Tamamlamak için {pendingCount} tehdide daha karar verin.</span>{' '}
+              <button type="button" className="btn small link" onClick={() => setFilters({ level: '', stride: '', decision: 'PENDING', q: '' })}>Bekleyenleri göster</button>
+            </span>
+          )}
         </div>
       )}
       <ErrorNotice message={error} />
@@ -138,7 +145,7 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
               <select aria-label="Karar filtresi" value={filters.decision} onChange={(e) => setFilters({ ...filters, decision: e.target.value })}>
                 <option value="">Tüm kararlar</option>{Object.keys(DECISION_LABEL).map((d) => <option key={d} value={d}>{DECISION_LABEL[d]}</option>)}
               </select>
-              <input type="search" placeholder="Ara" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
+              <input type="search" placeholder="Ara" aria-label="Tehdit ara" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
             </div>
           </div>
           <div className="scroll-x">
@@ -287,7 +294,7 @@ function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyCh
             <label className="field">Olasılık<select value={l} onChange={(e) => setL(e.target.value ? Number(e.target.value) : '')}><option value="">Sistem</option>{[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
             <label className="field">Etki<select value={i} onChange={(e) => setI(e.target.value ? Number(e.target.value) : '')}><option value="">Sistem</option>{[1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
           </div>
-          {(riskChanged || overridden) && <textarea rows={2} placeholder="Değişiklik gerekçesi (zorunlu)" value={rationale} onChange={(e) => setRationale(e.target.value)} />}
+          {(riskChanged || overridden) && <textarea rows={2} placeholder="Değişiklik gerekçesi (zorunlu)" aria-label="Değişiklik gerekçesi" value={rationale} onChange={(e) => setRationale(e.target.value)} />}
           {overridden && <button className="btn small link" onClick={resetRisk}>Sistem değerine dön</button>}
         </div>
       )}
@@ -299,8 +306,8 @@ function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyCh
           <div key={idx} className="stack" style={{ gap: 4, borderTop: '1px solid var(--line-2)', paddingTop: 6 }}>
             {editable ? (
               <>
-                <input value={m.title} onChange={(e) => setMitigations(mitigations.map((x, j) => (j === idx ? { ...x, title: e.target.value, origin: 'EXPERT' } : x)))} />
-                <textarea rows={2} value={m.description} onChange={(e) => setMitigations(mitigations.map((x, j) => (j === idx ? { ...x, description: e.target.value, origin: 'EXPERT' } : x)))} />
+                <input aria-label={`${idx + 1}. kontrol başlığı`} value={m.title} onChange={(e) => setMitigations(mitigations.map((x, j) => (j === idx ? { ...x, title: e.target.value, origin: 'EXPERT' } : x)))} />
+                <textarea aria-label={`${idx + 1}. kontrol açıklaması`} rows={2} value={m.description} onChange={(e) => setMitigations(mitigations.map((x, j) => (j === idx ? { ...x, description: e.target.value, origin: 'EXPERT' } : x)))} />
               </>
             ) : (
               <span className="small"><strong>{m.title}</strong> – {m.description}</span>
@@ -308,7 +315,7 @@ function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyCh
             <div className="row small" style={{ gap: 4 }}>
               {m.sourceIds.map((s) => <span key={s} className="pill blue">{s}</span>)}
               <span className="muted">{m.origin === 'AI' ? 'AI önerisi' : m.origin === 'EXPERT' ? 'uzman' : m.origin}</span>
-              {editable && <button className="btn small link" onClick={() => setMitigations(mitigations.filter((_, j) => j !== idx))}>Kaldır</button>}
+              {editable && <button className="btn small link" aria-label={`${idx + 1}. kontrolü kaldır`} onClick={() => setMitigations(mitigations.filter((_, j) => j !== idx))}>Kaldır</button>}
             </div>
           </div>
         ))}
@@ -335,7 +342,7 @@ function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyCh
 
       {editable && (
         <>
-          <textarea rows={2} placeholder="Analist notu" value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea rows={2} placeholder="Analist notu" aria-label="Analist notu" value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="row threat-actions">
             {error && <div style={{ flexBasis: '100%' }}><ErrorNotice message={error} /></div>}
             <button className="btn success" onClick={() => save('ACCEPTED')}>{edited ? 'Düzenleyerek kabul et' : 'Kabul et'}</button>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { DocumentView } from '../api/types';
+import { extractionLabel } from '../lib/labels';
 
 interface Parsed {
   documentKey: string;
@@ -29,7 +30,7 @@ export default function DocumentsPanel({ reviewId, documents, version }: { revie
                 <tr key={d.id}>
                   <td className="mono">{d.documentKey}</td>
                   <td style={{ fontWeight: 600 }}>{d.fileName}</td>
-                  <td><span className="pill gray">{d.extractionMethod ?? 'bekliyor'}</span></td>
+                  <td><span className="pill gray">{extractionLabel(d.extractionMethod)}</span></td>
                   <td>{d.sections}</td>
                   <td>{d.chars}</td>
                   <td>{d.warnings.map((w, i) => <div key={i} className="small" style={{ color: 'var(--orange)' }}>{w}</div>)}</td>

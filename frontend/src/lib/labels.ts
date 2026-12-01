@@ -53,6 +53,20 @@ export const DATA_CLASS_LABEL: Record<string, string> = {
   CREDENTIAL: 'Kimlik bilgisi',
 };
 
+export const DATA_CLASSIFICATION_LABEL: Record<string, string> = {
+  GIZLI: 'Gizli', KISISEL: 'Kişisel veri', KURUM_ICI: 'Kurum içi', ACIK: 'Açık',
+};
+
+const EXTRACTION_LABEL: Record<string, string> = {
+  'server:docx': 'Sunucu · Word', 'server:pdfbox': 'Sunucu · PDF', 'server:markdown': 'Sunucu · Markdown',
+  'server:text': 'Sunucu · metin', 'server:drawio': 'Sunucu · draw.io', 'client:browser-pdfjs': 'Tarayıcı · PDF metni',
+  'client:browser-ocr': 'Tarayıcı · OCR', 'client:browser-pdfjs+ocr': 'Tarayıcı · PDF metni + OCR', 'client:unknown': 'Tarayıcı',
+  none: 'Metin alınamadı',
+};
+
+/** Tanınmayan bir yöntem (ör. kurumun eklediği ayrıştırıcı) olduğu gibi gösterilir. */
+export const extractionLabel = (method?: string | null) => (method ? EXTRACTION_LABEL[method] ?? method : 'Bekliyor');
+
 export const SOURCE_LABEL: Record<string, string> = {
   STRIDE: 'STRIDE', OWASP_TOP10_2021: 'OWASP Top 10', OWASP_API_TOP10_2023: 'OWASP API Top 10', MITRE_ATTACK: 'MITRE ATT&CK', OWASP_LLM_TOP10: 'OWASP LLM Top 10',
   BANK_CONTROL: 'Banka kontrol kataloğu', PAST_REVIEW: 'Geçmiş inceleme',
