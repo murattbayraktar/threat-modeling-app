@@ -16,13 +16,15 @@ export default function ReviewList() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const load = () => api.reviews().then(setItems).catch((e) => setError(e.message));
+    const load = () => api.reviews().then((list) => { setItems(list); setError(null); }).catch((e) => setError(e.message));
     load();
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
   }, []);
 
   const count = (s: string) => items?.filter((i) => i.review.status === s).length ?? 0;
+  // Veri henüz yoksa sayaçlar 0 değil "–" gösterir
+  const stat = (n: number) => (items === null ? '–' : n);
   const shown = (items ?? []).filter((i) =>
     (filter === 'ALL' || i.review.status === filter) &&
     (q === '' || `${i.review.code} ${i.review.title} ${i.review.businessUnit} ${i.review.analyst}`.toLowerCase().includes(q.toLowerCase())));
@@ -39,12 +41,14 @@ export default function ReviewList() {
           <Link className="btn primary" to="/new">+ Yeni inceleme</Link>
         </div>
       </div>
-      {error && <div className="notice error">{error}</div>}
+      {error && (
+        <div className="notice error" role="alert">{items === null ? 'Liste alınamadı' : 'Liste güncellenemedi'}: {error} Yeniden deneniyor.</div>
+      )}
       <div className="grid">
-        <div className="card stat"><span className="muted small">İşleniyor</span><span className="v">{count('IN_PROGRESS') + count('WAITING_LLM')}</span></div>
-        <div className="card stat"><span className="muted small">Model onayı bekliyor</span><span className="v">{count('WAITING_MODEL_APPROVAL')}</span></div>
-        <div className="card stat"><span className="muted small">Uzman incelemesinde</span><span className="v">{count('IN_EXPERT_REVIEW')}</span></div>
-        <div className="card stat"><span className="muted small">Tamamlanan</span><span className="v">{count('COMPLETED')}</span></div>
+        <div className="card stat"><span className="muted small">İşleniyor</span><span className="v">{stat(count('IN_PROGRESS') + count('WAITING_LLM'))}</span></div>
+        <div className="card stat"><span className="muted small">Model onayı bekliyor</span><span className="v">{stat(count('WAITING_MODEL_APPROVAL'))}</span></div>
+        <div className="card stat"><span className="muted small">Uzman incelemesinde</span><span className="v">{stat(count('IN_EXPERT_REVIEW'))}</span></div>
+        <div className="card stat"><span className="muted small">Tamamlanan</span><span className="v">{stat(count('COMPLETED'))}</span></div>
       </div>
       <div className="card flush">
         <div className="card-head">
@@ -62,8 +66,14 @@ export default function ReviewList() {
               <tr><th>Kayıt</th><th>Proje</th><th>Birim</th><th>Durum</th><th>Risk özeti</th><th>Karar bekleyen</th><th>LLM</th><th>Analist</th><th>Güncelleme</th></tr>
             </thead>
             <tbody>
-              {items === null && <tr><td colSpan={9} className="muted">Yükleniyor…</td></tr>}
-              {items !== null && shown.length === 0 && (
+              {items === null && <tr><td colSpan={9} className="muted">{error ? 'Kayıtlar henüz alınamadı.' : 'Yükleniyor…'}</td></tr>}
+              {items !== null && items.length > 0 && shown.length === 0 && (
+                <tr><td colSpan={9} className="muted">
+                  Arama veya filtreyle eşleşen kayıt yok.{' '}
+                  <button type="button" className="btn small link" onClick={() => { setQ(''); setFilter('ALL'); }}>Filtreleri temizle</button>
+                </td></tr>
+              )}
+              {items !== null && items.length === 0 && (
                 <tr><td colSpan={9} className="muted">Kayıt yok. <Link to="/new">Yeni inceleme başlatın</Link> veya örnek projelerden birini deneyin.</td></tr>
               )}
               {shown.map(({ review: r, threatLevels, pendingDecisions }) => (

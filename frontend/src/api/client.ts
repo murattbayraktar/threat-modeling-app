@@ -30,15 +30,22 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
   }
-  const res = await fetch(path, { method, headers, body: payload });
+  let res: Response;
+  try {
+    res = await fetch(path, { method, headers, body: payload });
+  } catch {
+    throw new ApiError(0, 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.');
+  }
   const text = await res.text();
   if (!res.ok) {
-    let message = text || res.statusText;
+    // Gövdesiz yanıtlarda tarayıcının İngilizce durum metni yerine Türkçe bir açıklama gösterilir
+    let message = text || `Sunucu hatası (${res.status}). Biraz sonra yeniden deneyin.`;
     try {
       message = JSON.parse(text).error ?? message;
     } catch {
       /* düz metin hata */
     }
+    if (res.status === 413) message = 'Yükleme boyutu sunucu sınırını aşıyor. Daha az veya daha küçük dosya ekleyin.';
     throw new ApiError(res.status, message);
   }
   return (text ? JSON.parse(text) : undefined) as T;

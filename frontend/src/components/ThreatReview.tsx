@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { Decision, Mitigation, ReviewDetail, Stride, SystemModel, ThreatView } from '../api/types';
 import { DECISION_LABEL, LEVEL_LABEL, SOURCE_LABEL, STRIDE_LABEL, STRIDE_SHORT, decisionClass, levelClass } from '../lib/labels';
 import { confirmDiscard, useUnsaved } from '../lib/unsaved';
+import ErrorNotice from './ErrorNotice';
 
 /** Uzman incelemesi: tehditleri kabul/red/yanlış pozitif olarak işaretleme, risk ve önlem düzenleme. */
 export default function ThreatReview({ detail, version, onChanged }: { detail: ReviewDetail; version: number; onChanged: () => void }) {
@@ -14,6 +15,8 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
   const [model, setModel] = useState<SystemModel | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Detay panelinden yapılan işlemin hatası, panelde düğmelerin yanında gösterilir
+  const [detailError, setDetailError] = useState<{ id: string; message: string } | null>(null);
   // Artırıldığında detay paneli sunucudaki güncel değerlerle yeniden kurulur
   const [revision, setRevision] = useState(0);
   const [detailDirty, setDetailDirty] = useState(false);
@@ -40,15 +43,16 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
   const pct = threats.length ? Math.round((decided / threats.length) * 100) : 0;
   const byLevel = (l: string) => threats.filter((t) => t.level === l && t.decision !== 'REJECTED' && t.decision !== 'FALSE_POSITIVE').length;
 
-  async function update(t: ThreatView, u: Parameters<typeof api.updateThreat>[2]) {
+  async function update(t: ThreatView, u: Parameters<typeof api.updateThreat>[2], onError = (message: string) => setDetailError({ id: t.id, message })) {
     setError(null);
+    setDetailError(null);
     try {
       const updated = await api.updateThreat(reviewId, t.id, u);
       setThreats((prev) => prev.map((x) => (x.id === t.id ? updated : x)));
       onChanged();
       return true;
     } catch (e) {
-      setError((e as Error).message);
+      onError((e as Error).message);
       return false;
     }
   }
@@ -81,7 +85,10 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
     const editText = losesEdit ? `${sel.code} üzerindeki kaydedilmemiş düzenleme kaybolacak.` : '';
     if (!confirm([`${pending.length} tehdit kabul edilecek.`, skippedText, editText, 'Devam edilsin mi?'].filter(Boolean).join('\n\n'))) return;
     if (losesEdit) setRevision((v) => v + 1);
-    for (const t of pending) await update(t, { decision: 'ACCEPTED' });
+    // İlk hatada durulur; sonraki başarılı istek hata mesajını silmesin
+    for (const t of pending) {
+      if (!(await update(t, { decision: 'ACCEPTED' }, (m) => setError(`${t.code} kabul edilemedi: ${m}`)))) break;
+    }
   }
 
   function selectThreat(id: string) {
@@ -102,7 +109,6 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
           <div className="meter"><div style={{ width: `${pct}%` }} /></div>
         </div>
       </div>
-      {error && <div className="notice error">{error}</div>}
       {editable && (
         <div className="row no-print">
           <button className="btn success" onClick={complete}>İncelemeyi tamamla ve rapor üret</button>
@@ -110,6 +116,7 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
           <button className="btn" onClick={() => { if (!adding || confirmDiscard()) setAdding(!adding); }}>+ Manuel tehdit</button>
         </div>
       )}
+      <ErrorNotice message={error} />
       {adding && model && <NewThreatForm model={model} onCancel={() => setAdding(false)} onSave={async (n) => {
         try {
           await api.addThreat(reviewId, n);
@@ -158,11 +165,18 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
                     <td><span className={decisionClass(t.decision)}>{DECISION_LABEL[t.decision]}</span></td>
                   </tr>
                 ))}
+                {threats.length > 0 && shown.length === 0 && (
+                  <tr><td colSpan={7} className="muted">
+                    Filtreyle eşleşen tehdit yok.{' '}
+                    <button type="button" className="btn small link" onClick={() => setFilters({ level: '', stride: '', decision: '', q: '' })}>Filtreleri temizle</button>
+                  </td></tr>
+                )}
               </tbody>
             </table>
           </div>
         </section>
         {sel && <ThreatDetail key={`${sel.id}:${revision}`} threat={sel} editable={editable} onUpdate={(u) => update(sel, u)}
+          error={detailError?.id === sel.id ? detailError.message : null}
           onSaved={() => setRevision((v) => v + 1)}
           // Düzenleme başlayınca seçim sabitlenir; filtre değişince panel başka tehdide geçmez
           onDirtyChange={(d) => { setDetailDirty(d); if (d) setSelected(sel.id); }} />}
@@ -171,8 +185,8 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
   );
 }
 
-function ThreatDetail({ threat: t, editable, onUpdate, onSaved, onDirtyChange }: {
-  threat: ThreatView; editable: boolean; onUpdate: (u: Parameters<typeof api.updateThreat>[2]) => Promise<boolean>;
+function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyChange }: {
+  threat: ThreatView; editable: boolean; error: string | null; onUpdate: (u: Parameters<typeof api.updateThreat>[2]) => Promise<boolean>;
   onSaved: () => void; onDirtyChange: (dirty: boolean) => void;
 }) {
   const [title, setTitle] = useState(t.title);
@@ -323,6 +337,7 @@ function ThreatDetail({ threat: t, editable, onUpdate, onSaved, onDirtyChange }:
         <>
           <textarea rows={2} placeholder="Analist notu" value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="row threat-actions">
+            {error && <div style={{ flexBasis: '100%' }}><ErrorNotice message={error} /></div>}
             <button className="btn success" onClick={() => save('ACCEPTED')}>{edited ? 'Düzenleyerek kabul et' : 'Kabul et'}</button>
             <button className="btn" onClick={() => save('REJECTED')}>Reddet</button>
             <button className="btn" onClick={() => save('FALSE_POSITIVE')}>Yanlış pozitif</button>

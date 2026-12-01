@@ -6,8 +6,11 @@ import { useBlocker } from 'react-router-dom';
 const dirtySources = new Set<string>();
 const MESSAGE = 'Kaydedilmemiş değişiklikler var. Devam ederseniz kaybolacak.';
 
-/** Bileşen kaydedilmemiş değişiklik taşıdığı sürece kayıtlı kalır. */
-export function useUnsaved(dirty: boolean): void {
+/**
+ * Bileşen kaydedilmemiş değişiklik taşıdığı sürece kayıtlı kalır.
+ * Dönen fonksiyon, kayıt başarılı olup hemen başka sayfaya geçilecekse korumayı kaldırır.
+ */
+export function useUnsaved(dirty: boolean): () => void {
   const id = useId();
   useEffect(() => {
     if (!dirty) return;
@@ -16,6 +19,7 @@ export function useUnsaved(dirty: boolean): void {
       dirtySources.delete(id);
     };
   }, [id, dirty]);
+  return () => void dirtySources.delete(id);
 }
 
 export const hasUnsaved = (): boolean => dirtySources.size > 0;
