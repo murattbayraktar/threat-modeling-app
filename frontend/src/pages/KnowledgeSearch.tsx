@@ -50,7 +50,7 @@ export default function KnowledgeSearch() {
     <>
       <div className="stack" style={{ gap: 4 }}>
         <h1>Bilgi tabanı (RAG)</h1>
-        <span className="muted">OWASP, STRIDE, MITRE ATT&CK, banka kontrol kataloğu ve geçmiş incelemelerde arama. Kaynaklar datasets/knowledge-base altındadır.</span>
+        <span className="muted">OWASP, STRIDE, MITRE ATT&CK, CWE, banka kontrol kataloğu ve geçmiş incelemelerde arama. Kaynaklar datasets/knowledge-base altındadır.</span>
       </div>
       {info && (
         <div className="card row between">

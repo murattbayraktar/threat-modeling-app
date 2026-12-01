@@ -34,7 +34,7 @@ tm:
     model-extraction-max-chars-browser: 8000
     threat-batch-size-server: 12
     threat-batch-size-browser: 4
-    retrieval-per-candidate: 4
+    retrieval-per-candidate: 6
     retrieval-max-per-source: 2
     temperature: 0.1
   llm:
