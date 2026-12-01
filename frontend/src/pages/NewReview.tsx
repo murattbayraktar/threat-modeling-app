@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { LlmMode, Sample } from '../api/types';
@@ -28,6 +28,7 @@ export default function NewReview() {
   const [sendImages, setSendImages] = useState(true);
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [over, setOver] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [samples, setSamples] = useState<Sample[]>([]);
@@ -241,7 +242,8 @@ export default function NewReview() {
             >
               <div style={{ fontWeight: 600 }}>Dosyaları buraya sürükleyin</div>
               <div className="muted small" style={{ margin: '6px 0 10px' }}>Word (.docx), PDF, Markdown, metin, draw.io, görsel. Diyagramlar için düzenlenebilir kaynak (draw.io) önerilir.</div>
-              <label className="btn">Dosya seç<input type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} /></label>
+              <button type="button" className="btn" onClick={() => fileInput.current?.click()}>Dosya seç</button>
+              <input ref={fileInput} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
             </div>
             {files.map((f, i) => (
               <div key={i} className="row between" style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}>

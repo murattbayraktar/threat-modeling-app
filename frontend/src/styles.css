@@ -4,7 +4,7 @@
  */
 :root {
   --brand: #c8102e; --brand-dark: #9b0c23; --brand-darker: #6e0918; --brand-bg: #fdf1f3; --brand-line: #f3c4cc;
-  --ink: #1d2125; --ink-2: #3a4149; --muted: #626a73; --subtle: #8a929b;
+  --ink: #1d2125; --ink-2: #3a4149; --muted: #626a73; --subtle: #6b737c;
   --line: #e3e5e8; --line-2: #eff1f3; --bg: #f3f4f6; --card: #fff; --panel: #f8f9fa;
   --graphite: #23282e; --graphite-2: #2e343b;
   --green: #1f6b3a; --green-bg: #e3f3e8; --red: #a1121f; --red-bg: #fde8ea; --orange: #9a4a0c; --orange-bg: #fdeedd;
@@ -112,6 +112,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl tr.selected td { background: var(--brand-bg); }
 .tbl tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
 .tbl tr.clickable { cursor: pointer; }
+.row-select { display: block; padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: inherit; text-align: left; cursor: pointer; }
+.row-select:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .tbl tr.clickable:hover td { background: var(--panel); }
 .tbl input, .tbl select { padding: 4px 6px; font-size: 13px; }
 .scroll-x { overflow-x: auto; }

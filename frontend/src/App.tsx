@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Route, Routes } from 'react-router-dom';
+import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { api, currentUser, setCurrentUser } from './api/client';
 import type { Meta } from './api/types';
 import { MetaContext } from './lib/useMeta';
@@ -17,6 +17,18 @@ import { useUnsavedGuard } from './lib/unsaved';
 
 const MENU_KEY = 'tm-menu-collapsed';
 
+/** Sekme başlıkları; inceleme sayfası kayıt yüklenince kendi başlığını yazar. */
+const PAGE_TITLES: Record<string, string> = {
+  '/': 'İncelemeler',
+  '/new': 'Yeni inceleme',
+  '/knowledge': 'Bilgi tabanı (RAG)',
+  '/knowledge/bank': "Banka geçmiş review'ları",
+  '/rules': 'Kurallar ve risk',
+  '/metrics': 'İzleme metrikleri',
+  '/playground': 'Test ekranı (OCR/LLM)',
+  '/settings': 'Sistem parametreleri',
+};
+
 function readMenuCollapsed(): boolean {
   try {
     return localStorage.getItem(MENU_KEY) === '1';
@@ -31,6 +43,12 @@ export default function App() {
   const [user, setUser] = useState(currentUser());
   const [menuCollapsed, setMenuCollapsed] = useState(readMenuCollapsed);
   useUnsavedGuard();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const name = PAGE_TITLES[pathname] ?? (pathname.startsWith('/reviews/') ? 'İnceleme' : null);
+    document.title = name ? `${name} · TM Asistan` : 'TM Asistan';
+  }, [pathname]);
 
   useEffect(() => {
     try {

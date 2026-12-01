@@ -39,6 +39,9 @@ export default function ReviewDetail() {
   const [tab, setTab] = useState<Tab | null>(null);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Her başarısız yenilemede artar; böylece yeniden deneme zamanlayıcısı tekrar kurulur
+  const [failures, setFailures] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -53,8 +56,10 @@ export default function ReviewDetail() {
         return d;
       });
       setTab((t) => t ?? defaultTab(d));
+      setLoadError(null);
     } catch (e) {
-      setError((e as Error).message);
+      setLoadError((e as Error).message);
+      setFailures((n) => n + 1);
     }
   }, [id]);
 
@@ -68,20 +73,30 @@ export default function ReviewDetail() {
     const active = detail.running || detail.review.status === 'IN_PROGRESS' || detail.review.status === 'WAITING_LLM';
     const t = setTimeout(load, active ? 1200 : 6000);
     return () => clearTimeout(t);
-  }, [detail, load]);
+  }, [detail, failures, load]);
+
+  const code = detail?.review.code;
+  const title = detail?.review.title;
+  useEffect(() => {
+    if (code) document.title = `${code} ${title} · TM Asistan`;
+  }, [code, title]);
 
   const refresh = useCallback(() => {
     setVersion((v) => v + 1);
     load();
   }, [load]);
 
-  if (error) return <div className="notice error">{error}</div>;
-  if (!detail) return <div className="muted">Yükleniyor…</div>;
+  // Sayfanın tamamı yalnızca hiç veri alınamadıysa hataya döner; sonraki hatalar ekranı ve düzenlemeleri korur
+  if (!detail) return loadError ? <div className="notice error" role="alert">{loadError}</div> : <div className="muted">Yükleniyor…</div>;
   const r = detail.review;
   const failed = detail.steps.find((s) => s.status === 'FAILED');
 
   return (
     <>
+      {loadError && (
+        <div className="notice warn" role="alert">Güncel durum alınamadı ({loadError}). Ekrandaki bilgiler eski olabilir; yeniden deneniyor.</div>
+      )}
+      {error && <div className="notice error" role="alert">{error}</div>}
       <div className="row between">
         <div className="stack" style={{ gap: 4 }}>
           <div className="muted small"><Link to="/">İncelemeler</Link> / {r.code}</div>
@@ -93,7 +108,7 @@ export default function ReviewDetail() {
           <span className="muted small">{[r.businessUnit, r.dataClassification, r.analyst && `Analist: ${r.analyst}`].filter(Boolean).join(' · ')}</span>
         </div>
         <div className="row no-print">
-          {failed && <button className="btn primary" onClick={() => api.retry(r.id).then(refresh).catch((e) => setError(e.message))}>Başarısız adımı yeniden dene</button>}
+          {failed && <button className="btn primary" onClick={() => { setError(null); api.retry(r.id).then(refresh).catch((e) => setError(e.message)); }}>Başarısız adımı yeniden dene</button>}
           {r.llmMode === 'BROWSER' && <button className="btn" onClick={() => api.setLlmMode(r.id, 'SERVER').then(refresh)}>Sunucu LLM'ine geç</button>}
         </div>
       </div>

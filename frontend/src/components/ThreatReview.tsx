@@ -142,7 +142,8 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
                   <tr key={t.id} className={'clickable' + (sel?.id === t.id ? ' selected' : '')} onClick={() => selectThreat(t.id)}>
                     <td className="muted">{t.code}</td>
                     <td style={{ minWidth: 260 }}>
-                      <strong>{t.title}</strong>
+                      {/* Klavye erişimi: Enter/Boşluk tıklaması satırın onClick'ine yükselir */}
+                      <button type="button" className="row-select" aria-current={sel?.id === t.id ? 'true' : undefined}>{t.title}</button>
                       <div className="row" style={{ gap: 4, marginTop: 2 }}>
                         {t.aiAdditional && <span className="pill purple">AI ek önerisi</span>}
                         {!t.ai.applicable && <span className="pill gray">AI: uygulanmaz</span>}
