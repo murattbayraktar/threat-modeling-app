@@ -4,7 +4,7 @@
  */
 :root {
   --brand: #c8102e; --brand-dark: #9b0c23; --brand-darker: #6e0918; --brand-bg: #fdf1f3; --brand-line: #f3c4cc;
-  --ink: #1d2125; --ink-2: #3a4149; --muted: #626a73; --subtle: #8a929b;
+  --ink: #1d2125; --ink-2: #3a4149; --muted: #626a73; --subtle: #6b737c;
   --line: #e3e5e8; --line-2: #eff1f3; --bg: #f3f4f6; --card: #fff; --panel: #f8f9fa;
   --graphite: #23282e; --graphite-2: #2e343b;
   --green: #1f6b3a; --green-bg: #e3f3e8; --red: #a1121f; --red-bg: #fde8ea; --orange: #9a4a0c; --orange-bg: #fdeedd;
@@ -80,7 +80,7 @@ h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
 .btn.primary:hover { background: var(--brand-dark); border-color: var(--brand-dark); }
 .btn.success { background: var(--graphite); border-color: var(--graphite); color: #fff; }
-.btn.success:hover { background: #000; }
+.btn.success:hover:not(:disabled) { background: #000; }
 .btn.danger { color: var(--red); border-color: #efc2c7; }
 .btn.danger:hover { background: var(--red-bg); }
 .btn.small { padding: 4px 10px; min-height: 30px; font-size: 13px; }
@@ -112,6 +112,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl tr.selected td { background: var(--brand-bg); }
 .tbl tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
 .tbl tr.clickable { cursor: pointer; }
+.row-select { display: block; padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: inherit; text-align: left; cursor: pointer; }
+.row-select:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .tbl tr.clickable:hover td { background: var(--panel); }
 .tbl input, .tbl select { padding: 4px 6px; font-size: 13px; }
 .scroll-x { overflow-x: auto; }
@@ -122,6 +124,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .tab { padding: 10px 14px; border: none; background: none; font: 500 14px inherit; font-family: inherit; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tab:hover { color: var(--ink); }
+/* .main ile aynı dikey boşluk; sekme içeriği tek sarmalayıcıda */
+.tabpanel { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.tab:focus-visible, .tabpanel:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .tab.active { color: var(--brand-dark); border-bottom-color: var(--brand); font-weight: 600; }
 
 .notice { padding: 10px 14px; border-radius: 8px; font-size: 13px; line-height: 1.5; border: 1px solid transparent; }
@@ -148,6 +153,17 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
 @media (prefers-reduced-motion: reduce) { .pstep.RUNNING .pbar::after { animation: none; } }
 @media (max-width: 900px) { .progress { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* Daraltılmış akış: başlık satırı ve ince çubuk; adım adları ekran okuyucular için DOM'da kalır */
+.progress-card.collapsed { gap: 8px; padding-top: 10px; padding-bottom: 10px; }
+.progress-card.collapsed .progress { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.progress-card.collapsed .pactor, .progress-card.collapsed .plabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Tehdit ekranı: özet tek şerit, liste dizüstü genişliğinde yatay kaydırmasız sığar */
+.card.summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 10px 18px; }
+.threat-filters { flex: 1; }
+.threat-filters input[type=search] { flex: 1 1 120px; width: 120px; min-width: 0; }
+table.tbl.threat-list th, table.tbl.threat-list td { padding-left: 7px; padding-right: 7px; }
 
 /* Mimari diyagram */
 .diagram-wrap { border: 1px solid var(--line); border-radius: 8px; background: #fff; overflow: auto; max-height: 720px; }

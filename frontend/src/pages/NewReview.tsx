@@ -1,13 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { LlmMode, Sample } from '../api/types';
 import { canSendSourceImage, extractInBrowser, extractionConfigFromMeta, needsBrowserExtraction, prepareSourceImagesForLlm } from '../lib/browserExtract';
-import { PROJECT_TYPE_LABEL } from '../lib/labels';
+import { AUTH_LABEL, DATA_CLASSIFICATION_LABEL, PROJECT_TYPE_LABEL, extractionLabel } from '../lib/labels';
 import { useMeta } from '../lib/useMeta';
+import { confirmDiscard, useUnsaved } from '../lib/unsaved';
+import { ACCEPT, MAX_FILE_MB, MAX_TOTAL_MB, checkFiles, type AcceptedFile } from '../lib/uploadRules';
+import ErrorNotice from '../components/ErrorNotice';
 
-interface FileEntry {
-  file: File;
+const DEFAULT_ANSWERS = { internetFacing: true, personalData: true, thirdParty: false, authMethod: 'UNKNOWN' };
+
+interface FileEntry extends AcceptedFile {
   status: 'waiting' | 'extracting' | 'done' | 'skipped' | 'error';
   message?: string;
   text?: string;
@@ -22,16 +26,42 @@ export default function NewReview() {
   const [owner, setOwner] = useState('');
   const [projectType, setProjectType] = useState('NEW_APPLICATION');
   const [dataClassification, setDataClassification] = useState('GIZLI');
-  const [answers, setAnswers] = useState({ internetFacing: true, personalData: true, thirdParty: false, authMethod: 'UNKNOWN' });
+  const [answers, setAnswers] = useState(DEFAULT_ANSWERS);
   const [llmMode, setLlmMode] = useState<LlmMode>('SERVER');
   const [browserExtract, setBrowserExtract] = useState(true);
   const [sendImages, setSendImages] = useState(true);
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [over, setOver] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  // Hata, onu doğuran düğmenin yanında gösterilir
   const [error, setError] = useState<string | null>(null);
+  const [sampleError, setSampleError] = useState<string | null>(null);
+  const [missing, setMissing] = useState<'title' | 'files' | null>(null);
+  const [fileMessages, setFileMessages] = useState<string[]>([]);
+  const titleInput = useRef<HTMLInputElement>(null);
+  const pickButton = useRef<HTMLButtonElement>(null);
   const [samples, setSamples] = useState<Sample[]>([]);
   const [preview, setPreview] = useState<FileEntry | null>(null);
+
+  const releaseGuard = useUnsaved(
+    !!(title || businessUnit || owner || files.length) || projectType !== 'NEW_APPLICATION' || dataClassification !== 'GIZLI'
+      || JSON.stringify(answers) !== JSON.stringify(DEFAULT_ANSWERS));
+
+  // Bırakma alanının dışına bırakılan dosyayı tarayıcı açıp formu kaybettirmesin
+  useEffect(() => {
+    const block = (e: DragEvent) => {
+      if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'none';
+    };
+    window.addEventListener('dragover', block);
+    window.addEventListener('drop', block);
+    return () => {
+      window.removeEventListener('dragover', block);
+      window.removeEventListener('drop', block);
+    };
+  }, []);
 
   useEffect(() => {
     api.samples().then(setSamples).catch(() => setSamples([]));
@@ -52,8 +82,14 @@ export default function NewReview() {
 
   function addFiles(list: FileList | null) {
     if (!list) return;
-    const added = Array.from(list).map((file) => ({ file, status: 'waiting' as const }));
-    setFiles((prev) => [...prev, ...added]);
+    const { accepted, messages } = checkFiles(files, Array.from(list));
+    setFileMessages(messages);
+    if (accepted.length === 0) return;
+    setFiles((prev) => [...prev, ...accepted.map((f) => ({ ...f, status: 'waiting' as const }))]);
+    if (missing === 'files') {
+      setMissing(null);
+      setError(null);
+    }
   }
 
   function update(i: number, patch: Partial<FileEntry>) {
@@ -78,7 +114,7 @@ export default function NewReview() {
           update(i, { message: `${m}${ratio !== undefined ? ` %${Math.round(ratio * 100)}` : ''}` }), xcfg);
         if (r && r.text.trim()) {
           out[f.file.name] = { text: r.text, method: r.method };
-          update(i, { status: 'done', text: r.text, method: r.method, message: `${r.text.length} karakter (${r.method})` });
+          update(i, { status: 'done', text: r.text, method: r.method, message: `${r.text.length} karakter (${extractionLabel(`client:${r.method}`)})` });
         } else {
           update(i, { status: 'done', message: 'Metin bulunamadı' });
         }
@@ -113,8 +149,18 @@ export default function NewReview() {
 
   async function submit() {
     setError(null);
-    if (!title.trim()) return setError('Proje adı zorunlu');
-    if (files.length === 0) return setError('En az bir doküman ekleyin');
+    setSampleError(null);
+    setMissing(null);
+    if (!title.trim()) {
+      setMissing('title');
+      titleInput.current?.focus();
+      return setError('Proje adı zorunlu');
+    }
+    if (files.length === 0) {
+      setMissing('files');
+      pickButton.current?.focus();
+      return setError('En az bir doküman ekleyin');
+    }
     setBusy(true);
     try {
       const clientTexts = await runExtraction(files);
@@ -124,6 +170,7 @@ export default function NewReview() {
       form.append('clientTexts', JSON.stringify(clientTexts));
       if (useImages) await appendSourceImages(form, files);
       const review = await api.createReview(form);
+      releaseGuard();
       nav(`/reviews/${review.id}`);
     } catch (e) {
       setError((e as Error).message);
@@ -133,8 +180,11 @@ export default function NewReview() {
   }
 
   async function startSample(s: Sample) {
+    // Örnek başlatmak formdan ayrılır; onay, kayıt oluşturulmadan önce istenir
+    if (!confirmDiscard()) return;
     setBusy(true);
     setError(null);
+    setSampleError(null);
     try {
       const clientTexts: Record<string, string> = {};
       if (useBrowserExtract && xcfg.ocr) {
@@ -145,9 +195,10 @@ export default function NewReview() {
         }
       }
       const review = await api.createFromSample(s.name, llmMode, clientTexts);
+      releaseGuard();
       nav(`/reviews/${review.id}`);
     } catch (e) {
-      setError((e as Error).message);
+      setSampleError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -159,12 +210,11 @@ export default function NewReview() {
         <h1>Yeni inceleme</h1>
         <span className="muted">Proje bilgilerini girin ve dokümanları yükleyin. Ayrıştırma bitince mimari model taslağı hazırlanır.</span>
       </div>
-      {error && <div className="notice error">{error}</div>}
       <div className="split">
         <div className="grow stack">
           <section className="card stack">
             <h2>Proje bilgileri</h2>
-            <label className="field">Proje adı<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ör. Tedarikçi fatura entegrasyonu" /></label>
+            <label className="field">Proje adı<input ref={titleInput} aria-invalid={missing === 'title'} value={title} onChange={(e) => { setTitle(e.target.value); if (missing === 'title') { setMissing(null); setError(null); } }} placeholder="Ör. Tedarikçi fatura entegrasyonu" /></label>
             <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
               <label className="field">Talep eden birim<input value={businessUnit} onChange={(e) => setBusinessUnit(e.target.value)} /></label>
               <label className="field">Proje sahibi<input value={owner} onChange={(e) => setOwner(e.target.value)} /></label>
@@ -175,15 +225,14 @@ export default function NewReview() {
               </label>
               <label className="field">Veri sınıfı
                 <select value={dataClassification} onChange={(e) => setDataClassification(e.target.value)}>
-                  <option value="GIZLI">Gizli</option><option value="KISISEL">Kişisel veri</option>
-                  <option value="KURUM_ICI">Kurum içi</option><option value="ACIK">Açık</option>
+                  {Object.entries(DATA_CLASSIFICATION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               </label>
             </div>
           </section>
           <section className="card stack">
             <h2>Ön sorular</h2>
-            <span className="muted small">Cevaplar model çıkarımında bağlam olarak kullanılır ve kurallarda review.answers.* olarak okunabilir.</span>
+            <span className="muted small">Cevaplar model çıkarımında bağlam olarak kullanılır; tehdit ve risk kuralları da bu cevaplara bakabilir.</span>
             {([
               ['internetFacing', 'İnternete açık bir bileşen var mı?'],
               ['personalData', 'Müşteri veya kişisel veri işleniyor mu?'],
@@ -199,7 +248,7 @@ export default function NewReview() {
             ))}
             <label className="field">Kimlik doğrulama yöntemi
               <select value={answers.authMethod} onChange={(e) => setAnswers({ ...answers, authMethod: e.target.value })}>
-                {['UNKNOWN', 'OAUTH2', 'JWT', 'MTLS', 'SSO', 'API_KEY'].map((a) => <option key={a} value={a}>{a === 'UNKNOWN' ? 'Bilinmiyor' : a}</option>)}
+                {['UNKNOWN', 'OAUTH2', 'JWT', 'MTLS', 'SSO', 'API_KEY'].map((a) => <option key={a} value={a}>{AUTH_LABEL[a]}</option>)}
               </select>
             </label>
           </section>
@@ -241,8 +290,14 @@ export default function NewReview() {
             >
               <div style={{ fontWeight: 600 }}>Dosyaları buraya sürükleyin</div>
               <div className="muted small" style={{ margin: '6px 0 10px' }}>Word (.docx), PDF, Markdown, metin, draw.io, görsel. Diyagramlar için düzenlenebilir kaynak (draw.io) önerilir.</div>
-              <label className="btn">Dosya seç<input type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} /></label>
+              <button ref={pickButton} type="button" className="btn" onClick={() => fileInput.current?.click()}>Dosya seç</button>
+              {/* Değer sıfırlanır; kaldırılan dosya yeniden seçilebilsin */}
+              <input ref={fileInput} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+              <div className="muted small" style={{ marginTop: 8 }}>Dosya başına en fazla {MAX_FILE_MB} MB, toplam {MAX_TOTAL_MB} MB.</div>
             </div>
+            {fileMessages.length > 0 && (
+              <div className="notice warn small" role="alert">{fileMessages.map((m, i) => <div key={i}>{m}</div>)}</div>
+            )}
             {files.map((f, i) => (
               <div key={i} className="row between" style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}>
                 <div className="stack" style={{ gap: 2, minWidth: 0 }}>
@@ -256,6 +311,7 @@ export default function NewReview() {
               </div>
             ))}
             <div className="notice info small">Dokümanlar banka içinde işlenir. Doküman içeriği LLM'e yalnızca bilgi kaynağı olarak, talimatlardan ayrılmış biçimde verilir.</div>
+            <ErrorNotice message={error} />
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button className="btn primary" disabled={busy} onClick={submit}>{busy ? 'Hazırlanıyor…' : 'İncelemeyi başlat'}</button>
             </div>
@@ -263,7 +319,8 @@ export default function NewReview() {
           {samples.length > 0 && (
             <section className="card stack">
               <h2 style={{ margin: 0 }}>Örnek projeler</h2>
-              <span className="muted small">datasets/sample-projects altındaki örneklerle akışı deneyin. Seçili LLM modu kullanılır.</span>
+              <span className="muted small">Hazır örnek projelerle akışı deneyin. Seçili LLM modu kullanılır.</span>
+              <ErrorNotice message={sampleError} />
               {samples.map((s) => (
                 <div key={s.name} className="row between" style={{ borderTop: '1px solid var(--line-2)', paddingTop: 8 }}>
                   <div className="stack" style={{ gap: 2 }}>
