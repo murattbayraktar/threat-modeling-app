@@ -9,7 +9,7 @@ import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 import { ACCEPT, MAX_FILE_MB, MAX_TOTAL_MB, checkFiles, type AcceptedFile } from '../lib/uploadRules';
 import ErrorNotice from '../components/ErrorNotice';
 
-const DEFAULT_ANSWERS = { internetFacing: true, personalData: true, thirdParty: false, authMethod: 'UNKNOWN' };
+const DEFAULT_ANSWERS = { internetFacing: true, personalData: true, thirdParty: false, usesAi: false, payment: false, authMethod: 'UNKNOWN' };
 
 interface FileEntry extends AcceptedFile {
   status: 'waiting' | 'extracting' | 'done' | 'skipped' | 'error';
@@ -237,6 +237,8 @@ export default function NewReview() {
               ['internetFacing', 'İnternete açık bir bileşen var mı?'],
               ['personalData', 'Müşteri veya kişisel veri işleniyor mu?'],
               ['thirdParty', 'Üçüncü taraf sistemle bağlantı var mı?'],
+              ['usesAi', 'Yapay zekâ veya dil modeli kullanılıyor mu?'],
+              ['payment', 'Ödeme veya para transferi var mı?'],
             ] as const).map(([k, q]) => (
               <div key={k} className="row between" style={{ borderBottom: '1px solid var(--line-2)', paddingBottom: 8 }}>
                 <span>{q}</span>

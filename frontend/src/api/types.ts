@@ -171,6 +171,8 @@ export interface ThreatView {
   };
   sources: SourceRef[];
   issues: ValidationIssue[];
+  evidence: { documented: boolean; document?: string; section?: string; quote?: string };
+  riskSummary?: string;
 }
 
 export interface ThreatCandidate {
@@ -212,7 +214,7 @@ export interface Report {
   audit: AuditEvent[];
   disclaimer: string;
 }
-export interface ReportThreatLine { code: string; title: string; stride: string; target: string; likelihood?: number; impact?: number; score?: number; level?: string; decision: string; expertOverride: boolean }
+export interface ReportThreatLine { code: string; title: string; stride: string; target: string; likelihood?: number; impact?: number; score?: number; level?: string; decision: string; expertOverride: boolean; assumption: boolean; evidence?: string; riskSummary?: string }
 
 export interface Evaluation {
   sample: string; expected: number; matched: number; recall: number; generated: number; unmatchedGenerated: number;

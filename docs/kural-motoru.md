@@ -40,6 +40,9 @@ Yeni bir bilgiye kural yazmak için önce oraya eklenmelidir.
 | `element.protocol`, `element.encrypted`, `element.crossesTrustBoundary` | – | ✓ | `null` = bilinmiyor |
 | `source.*`, `target.*` | – | ✓ | Akışın uç bileşenleri (`type`, `kind`, `zone`, `internetFacing`, …) |
 | `system.dataClasses`, `system.componentCount` | ✓ | ✓ | Tüm model |
+| `system.ai`, `system.payment` | ✓ | ✓ | Formda "evet" denmiş veya bir bileşen adı eşleşiyor |
+| `element.ai`, `element.payment` (akışta `source.*`, `target.*`) | ✓ | ✓ | Bileşen adı/teknolojisinde anahtar kelime (`Facts.java`). Formda "evet" denip hiçbir ad eşleşmezse API, servis ve toplu iş bileşenleri aday sayılır |
+| `element.nameFolded` (akışta `source.*`, `target.*`) | ✓ | ✓ | Küçük harfli, Türkçe karaktersiz ad; `matches` ile kullanılır |
 | `review.projectType`, `review.dataClassification`, `review.answers.*` | ✓ | ✓ | İnceleme formu |
 | `threat.stride`, `threat.ruleId`, `threat.aiAdditional` | yalnızca risk kuralları | | |
 

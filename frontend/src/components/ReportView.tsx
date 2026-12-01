@@ -42,6 +42,7 @@ export default function ReportView({ review, version, onChanged }: { review: Rev
       <div className="row no-print">
         <button className="btn primary" onClick={() => window.print()}>Yazdır / PDF</button>
         <button className="btn" onClick={downloadJson}>JSON indir</button>
+        <a className="btn" href={`/api/reviews/${review.id}/report.xlsx`} download>Excel indir</a>
         {completed && <button className="btn" onClick={() => api.reopenReview(review.id).then(onChanged)}>Uzman incelemesini yeniden aç</button>}
         {!completed && <span className="notice warn small">Ön rapor: uzman incelemesi henüz tamamlanmadı.</span>}
       </div>
@@ -97,14 +98,17 @@ export default function ReportView({ review, version, onChanged }: { review: Rev
       </div>
 
       <section className="card flush">
-        <div className="card-head"><h2 style={{ margin: 0 }}>Kritik ve yüksek riskli tehditler ({report.criticalThreats.length})</h2></div>
+        <div className="card-head"><h2 style={{ margin: 0 }}>Tehdit listesi ({report.threats.length})</h2><span className="muted small">Kritik ve yüksek: {report.criticalThreats.length} · reddedilen, yanlış pozitif ve uygulanmaz olanlar hariç</span></div>
         <div className="scroll-x">
           <table className="tbl">
             <thead><tr><th>ID</th><th>Tehdit</th><th>STRIDE</th><th>Hedef</th><th>O×E</th><th>Risk</th><th>Karar</th></tr></thead>
             <tbody>
-              {report.criticalThreats.map((t) => (
+              {report.threats.map((t) => (
                 <tr key={t.code}>
-                  <td className="muted">{t.code}</td><td>{t.title}</td><td>{STRIDE_LABEL[t.stride]}</td><td>{t.target}</td>
+                  <td className="muted">{t.code}</td>
+                  <td>{t.title}
+                    <div className="small muted">{t.assumption ? 'Varsayım: hedefin doküman dayanağı doğrulanamadı' : `Dayanak: “${t.evidence}”`}</div>
+                  </td><td>{STRIDE_LABEL[t.stride]}</td><td>{t.target}</td>
                   <td>{t.likelihood}×{t.impact}={t.score}{t.expertOverride && <span className="small muted"> (uzman)</span>}</td>
                   <td><span className={levelClass(t.level)}>{LEVEL_LABEL[t.level ?? '']}</span></td>
                   <td>{DECISION_LABEL[t.decision]}</td>

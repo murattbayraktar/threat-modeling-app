@@ -25,7 +25,7 @@ class ApplicationSmokeTest {
                 .andExpect(jsonPath("$.stages.length()").value(12))
                 .andExpect(jsonPath("$.llm.serverProvider").value("mock"));
         mvc.perform(get("/api/samples")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3));
+                .andExpect(jsonPath("$.length()").value(4));
         mvc.perform(get("/api/knowledge/search").param("q", "SQL enjeksiyonu")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].chunk.id").exists());
         mvc.perform(post("/api/reviews/from-sample/kurumsal-talimat-api").contentType("application/json")

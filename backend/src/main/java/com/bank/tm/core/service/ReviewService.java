@@ -212,7 +212,8 @@ public class ReviewService {
 
     public List<Views.ThreatView> threats(String id) {
         review(id);
-        return store.listThreats(id).stream().map(Views.ThreatView::of).toList();
+        ThreatContext context = ThreatContext.load(store, id);
+        return store.listThreats(id).stream().map(t -> Views.ThreatView.of(t, context)).toList();
     }
 
     public List<Views.LlmCallView> llmCalls(String id) {
@@ -343,7 +344,7 @@ public class ReviewService {
         store.insertThreatEvent(new ThreatEvent(Ids.uuid(), t.id(), id, user,
                 u.decision() != null ? "DECISION_" + u.decision() : "EDIT", Json.write(t.expert()), Json.write(next),
                 u.note(), Clock.now()));
-        return Views.ThreatView.of(updated);
+        return Views.ThreatView.of(updated, ThreatContext.load(store, id));
     }
 
     public Views.ThreatView addThreat(String id, NewThreat n, String user) {
@@ -379,7 +380,7 @@ public class ReviewService {
         store.insertThreat(t);
         store.insertThreatEvent(new ThreatEvent(Ids.uuid(), t.id(), id, user, "MANUAL_ADD", null, Json.write(expert),
                 n.note(), Clock.now()));
-        return Views.ThreatView.of(t);
+        return Views.ThreatView.of(t, ThreatContext.load(store, id));
     }
 
     public void completeExpertReview(String id, String user) {

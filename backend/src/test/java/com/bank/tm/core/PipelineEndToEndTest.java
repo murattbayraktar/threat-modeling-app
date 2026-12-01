@@ -148,4 +148,19 @@ class PipelineEndToEndTest {
         d.steps().forEach(s -> sb.append(s.stage()).append('=').append(s.status()).append(' ').append(s.message()).append('\n'));
         return sb.toString();
     }
+
+    @Test
+    void threatsCarryTargetEvidenceAndRiskSummary() {
+        TmCore core = Fixtures.core();
+        Review r = core.reviews.createFromSample("kurumsal-talimat-api", "test", LlmMode.SERVER, null);
+        core.reviews.approveModel(r.id(), "test");
+        var threats = core.reviews.threats(r.id());
+        var documented = threats.stream().filter(t -> t.evidence().documented()).findFirst().orElseThrow();
+        assertEquals("tasarim.md", documented.evidence().document());
+        assertTrue(!documented.evidence().quote().isBlank());
+        assertTrue(threats.stream().allMatch(t -> t.riskSummary().startsWith("Olasılık " + t.likelihood() + " × etki " + t.impact())));
+        var line = core.reviews.report(r.id()).threats().get(0);
+        assertTrue(line.riskSummary() != null && (line.assumption() || line.evidence() != null));
+    }
+
 }
