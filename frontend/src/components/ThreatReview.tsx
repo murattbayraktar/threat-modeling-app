@@ -263,8 +263,24 @@ function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyCh
         </div>
       )}
 
+      <div className="stack soft-box" style={{ gap: 4 }}>
+        <div className="row between">
+          <strong className="small">Hedefin dokümandaki dayanağı</strong>
+          <span className={t.evidence.documented ? 'pill green' : 'pill orange'}>{t.evidence.documented ? 'Dokümanda' : 'Varsayım'}</span>
+        </div>
+        {t.evidence.quote
+          ? <>
+              <span className="small">“{t.evidence.quote}”</span>
+              <span className="small muted">{[t.evidence.document, t.evidence.section].filter(Boolean).join(' · ')}</span>
+              {!t.evidence.documented && <span className="small muted">Alıntı dokümanda bulunamadı; doğrulayın.</span>}
+            </>
+          : <span className="small muted">Bu hedef için doküman alıntısı yok.</span>}
+        <span className="small muted">Alıntı, hedef öğenin dokümanda geçtiğini gösterir; tehdidin kendisini kanıtlamaz.</span>
+      </div>
+
       <div className="stack soft-box" style={{ gap: 6 }}>
         <strong className="small">Üç ayrı değer</strong>
+        {t.riskSummary && <span className="small">{t.riskSummary}</span>}
         <table className="tbl">
           <thead><tr><th /><th>Olasılık</th><th>Etki</th><th>Skor</th></tr></thead>
           <tbody>

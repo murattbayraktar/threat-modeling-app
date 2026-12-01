@@ -72,13 +72,15 @@ public final class Views {
             String title, String description, Integer likelihood, Integer impact, Integer score, String level,
             List<Mitigation> mitigations, Decision decision,
             AiAssessment ai, SystemAssessment system, ExpertAssessment expert,
-            List<SourceRef> sources, List<ValidationIssue> issues) {
+            List<SourceRef> sources, List<ValidationIssue> issues,
+            ThreatContext.TargetEvidence evidence, String riskSummary) {
 
-        public static ThreatView of(ThreatRecord t) {
+        public static ThreatView of(ThreatRecord t, ThreatContext context) {
             return new ThreatView(t.id(), t.code(), t.modelVersion(), t.candidateId(), t.ruleId(), t.stride(),
                     t.targetId(), t.targetName(), t.aiAdditional(), t.finalTitle(), t.finalDescription(),
                     t.finalLikelihood(), t.finalImpact(), t.finalScore(), t.finalLevel(), t.finalMitigations(),
-                    t.decision(), t.ai(), t.system(), t.expert(), t.sources(), t.issues());
+                    t.decision(), t.ai(), t.system(), t.expert(), t.sources(), t.issues(),
+                    context.evidence(t), ThreatContext.riskSummary(t));
         }
     }
 

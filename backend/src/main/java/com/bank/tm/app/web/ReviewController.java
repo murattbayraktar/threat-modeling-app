@@ -1,6 +1,11 @@
 package com.bank.tm.app.web;
 
+import com.bank.tm.app.export.ExcelExporter;
 import com.bank.tm.core.pipeline.SourceImages;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import com.bank.tm.core.domain.ArtifactKind;
 import com.bank.tm.core.domain.AuditEvent;
 import com.bank.tm.core.domain.LlmMode;
@@ -224,6 +229,16 @@ public class ReviewController {
     @GetMapping("/{id}/report")
     public ReportBuilder.Report report(@PathVariable("id") String id) {
         return reviews.report(id);
+    }
+
+    @GetMapping("/{id}/report.xlsx")
+    public ResponseEntity<byte[]> reportExcel(@PathVariable("id") String id) {
+        ReportBuilder.Report report = reviews.report(id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(report.review().code() + "-rapor.xlsx").build().toString())
+                .body(ExcelExporter.write(report, reviews.threats(id)));
     }
 
     @GetMapping("/{id}/evaluation")

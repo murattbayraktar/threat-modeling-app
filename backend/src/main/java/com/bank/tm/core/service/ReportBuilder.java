@@ -27,7 +27,8 @@ import java.util.Set;
 public class ReportBuilder {
 
     public record ThreatLine(String code, String title, String stride, String target, Integer likelihood,
-                             Integer impact, Integer score, String level, String decision, boolean expertOverride) {
+                             Integer impact, Integer score, String level, String decision, boolean expertOverride,
+                             boolean assumption, String evidence, String riskSummary) {
     }
 
     public record ActionItem(String threatCode, String threatTitle, String level, String mitigationTitle,
@@ -85,9 +86,10 @@ public class ReportBuilder {
                 matrix[t.finalLikelihood() - 1][t.finalImpact() - 1]++;
             }
         }
+        ThreatContext context = ThreatContext.load(store, reviewId);
         List<ThreatLine> lines = active.stream()
                 .sorted(Comparator.comparing((ThreatRecord t) -> t.finalScore() == null ? 0 : t.finalScore()).reversed())
-                .map(ReportBuilder::line).toList();
+                .map(t -> line(t, context)).toList();
         List<ThreatLine> critical = lines.stream().filter(l -> "CRITICAL".equals(l.level()) || "HIGH".equals(l.level())).toList();
 
         List<ActionItem> actions = new ArrayList<>();
@@ -119,9 +121,11 @@ public class ReportBuilder {
                         + "Risk seviyeleri gerçek sistem testi yapılmadan kesin kabul edilmemelidir.");
     }
 
-    private static ThreatLine line(ThreatRecord t) {
+    private static ThreatLine line(ThreatRecord t, ThreatContext context) {
+        ThreatContext.TargetEvidence evidence = context.evidence(t);
         boolean override = t.expert().likelihood() != null || t.expert().impact() != null;
         return new ThreatLine(t.code(), t.finalTitle(), t.stride().name(), t.targetName(), t.finalLikelihood(),
-                t.finalImpact(), t.finalScore(), t.finalLevel(), t.decision().name(), override);
+                t.finalImpact(), t.finalScore(), t.finalLevel(), t.decision().name(), override,
+                !evidence.documented(), evidence.quote(), ThreatContext.riskSummary(t));
     }
 }

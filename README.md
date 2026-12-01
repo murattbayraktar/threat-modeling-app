@@ -28,7 +28,7 @@ threat-modeling-app/
 | 9 | Tehdit doğrulama | Sistem | Hedef/aday/kaynak kontrolü, tekrar eleme, önlem–kategori uyumu, LLM'in atladığı adaylar |
 | 10 | Risk değerlendirmesi | Risk motoru | Olasılık × etki, kural izi (`risk-rules.json`) |
 | 11 | Uzman incelemesi | Analist | Kabul / red / yanlış pozitif, risk ve önlem düzenleme |
-| 12 | Rapor | Sistem | Özet, STRIDE dağılımı, risk matrisi, aksiyon planı, denetim izi |
+| 12 | Rapor | Sistem | Özet, STRIDE dağılımı, risk matrisi, tam tehdit listesi, aksiyon planı, denetim izi; Excel, JSON, yazdırma |
 
 Arayüzdeki ilerleme çubuğu bu 12 adımı ve hangi adımda beklendiğini (analist / LLM) gösterir.
 Her LLM çağrısından sonra deterministik bir doğrulama, her doğrulamadan sonra bir analist onayı vardır.
@@ -195,7 +195,7 @@ Kalıcılık saf JDBC ve standart SQL'dir (UPSERT yok). Veritabanına özgü kı
 | `GET …/candidates`, `GET …/retrieval` | Kural adayları ve RAG bağlamı |
 | `GET/POST …/threats`, `PATCH …/threats/{tid}` | Tehditler ve uzman kararları |
 | `POST …/expert-review/complete` / `reopen` | İncelemeyi tamamla / yeniden aç |
-| `GET …/report`, `…/evaluation`, `…/llm-calls`, `…/audit`, `…/threat-events` | Rapor ve izlenebilirlik |
+| `GET …/report`, `…/report.xlsx`, `…/evaluation`, `…/llm-calls`, `…/audit`, `…/threat-events` | Rapor ve izlenebilirlik |
 | `GET /api/llm-tasks`, `POST /api/llm-tasks/{callId}/result` | Tarayıcı LLM görevleri |
 | `GET /api/knowledge/search`, `/sources`, `POST /reload` | LLM'siz bilgi tabanı araması |
 | `GET /api/rules`, `POST /api/rules/reload`, `GET /api/metrics`, `GET /api/meta` | Kurallar, metrikler, sabitler |
