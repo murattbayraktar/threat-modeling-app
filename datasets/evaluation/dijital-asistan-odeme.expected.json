@@ -1,0 +1,14 @@
+{
+  "sample": "dijital-asistan-odeme",
+  "preparedBy": "Örnek analist referansı",
+  "expectedThreats": [
+    { "id": "E1", "stride": "TAMPERING", "target": "LLM Asistan Servisi", "note": "Prompt injection ile asistanın yönlendirilmesi" },
+    { "id": "E2", "stride": "ELEVATION_OF_PRIVILEGE", "target": "LLM Asistan Servisi", "note": "Asistanın müşteri onayı olmadan transfer başlatması" },
+    { "id": "E3", "stride": "INFORMATION_DISCLOSURE", "target": "LLM Asistan Servisi → Dış LLM Sağlayıcı", "note": "Müşteri verisinin dış LLM sağlayıcısına gitmesi" },
+    { "id": "E4", "stride": "TAMPERING", "target": "Para Transferi Servisi", "note": "Aynı transferin tekrar işlenmesi veya limit aşımı" },
+    { "id": "E5", "stride": "ELEVATION_OF_PRIVILEGE", "target": "Limit Kontrol Servisi", "note": "Kontrol servisi yanıt vermezken işleme devam edilmesi" },
+    { "id": "E6", "stride": "SPOOFING", "target": "Giriş ve OTP Servisi", "note": "OTP deneme saldırısı ve SMS kanalının ele geçirilmesi" },
+    { "id": "E7", "stride": "INFORMATION_DISCLOSURE", "target": "Kart Veritabanı", "note": "Kart verisinin ifşası" },
+    { "id": "E8", "stride": "SPOOFING", "target": "Yönetim Paneli", "note": "Yönetici hesabının ele geçirilmesi" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "title": "Dijital asistan ile para transferi",
+  "businessUnit": "Dijital Kanallar",
+  "projectType": "NEW_APPLICATION",
+  "dataClassification": "GIZLI",
+  "owner": "Proje sahibi (örnek)",
+  "answers": { "internetFacing": true, "personalData": true, "thirdParty": true, "usesAi": true, "payment": true, "authMethod": "JWT" }
+}

@@ -147,7 +147,7 @@ arayüzüne yeni bir ayrıştırıcı olarak eklenebilir.
 | --- | --- |
 | `rules/` | Aday tehdit kuralları, risk metodolojisi, risk kuralları (bkz. `docs/kural-motoru.md`) |
 | `knowledge-base/` | RAG kaynakları (JSONL): STRIDE, OWASP Top 10, OWASP API Top 10, OWASP MASVS (mobil), MITRE ATT&CK ve CWE seçkisi, **örnek** banka kontrol kataloğu (`KAT-*`), **örnek** geçmiş incelemeler |
-| `sample-projects/` | 3 örnek proje (docx + draw.io, markdown, txt + görsel) |
+| `sample-projects/` | 4 örnek proje (docx + draw.io, markdown, txt + görsel; biri yapay zekâ ve ödeme senaryosu) |
 | `evaluation/` | Örnekler için uzman referans tehdit listeleri (recall ölçümü) |
 
 Banka kontrol kataloğu ve geçmiş incelemeler yer tutucudur; gerçek katalog aynı JSONL biçiminde eklenir ve
