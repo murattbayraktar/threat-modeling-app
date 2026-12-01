@@ -15,7 +15,7 @@ public record TmSettings(
         double temperature) {
 
     public static TmSettings defaults() {
-        return new TmSettings(LlmMode.SERVER, true, 60_000, 8_000, 12, 4, 4, 2, 0.1);
+        return new TmSettings(LlmMode.SERVER, true, 60_000, 8_000, 12, 4, 6, 2, 0.1);
     }
 
     public int maxChars(LlmMode mode) {
