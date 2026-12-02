@@ -4,6 +4,7 @@ import type {
   Decision, Stride, KnowledgeChunk, SystemSettings, SettingsResponse, SettingsTestResult, SettingChange, ModelListResponse, KnowledgeInfo, GlobalSeedStatus, BankJob, BankRecord,
   PgParsedDocument, PgParseResult, PgExtractResult,
 } from './types';
+import type { ImportResult, RuleKind, RuleSection, RulesData } from '../components/rules/types';
 
 const USER_KEY = 'tm.user';
 
@@ -88,8 +89,22 @@ export const api = {
     return res.blob();
   },
   metrics: () => request<Record<string, unknown>>('GET', '/api/metrics'),
-  rules: () => request<Record<string, any>>('GET', '/api/rules'),
-  reloadRules: () => request<Record<string, any>>('POST', '/api/rules/reload'),
+  rules: () => request<RulesData>('GET', '/api/rules'),
+  createRule: (kind: RuleKind, rule: unknown) => request<RulesData>('POST', `/api/rules/${kind}`, rule),
+  updateRule: (kind: RuleKind, id: string, rule: unknown) => request<RulesData>('PUT', `/api/rules/${kind}/${encodeURIComponent(id)}`, rule),
+  deleteRule: (kind: RuleKind, id: string) => request<RulesData>('DELETE', `/api/rules/${kind}/${encodeURIComponent(id)}`),
+  saveMethodology: (m: unknown) => request<RulesData>('PUT', '/api/rules/methodology', m),
+  resetRules: (section: RuleSection) => request<RulesData>('POST', `/api/rules/${section}/reset`),
+  exportRules: async () => {
+    const res = await fetch('/api/rules/export', { headers: { 'X-User': currentUser() } });
+    if (!res.ok) throw new ApiError(res.status, `Dosya indirilemedi (${res.status}).`);
+    return res.blob();
+  },
+  importRules: (file: File, mode: string, apply: boolean) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<ImportResult>('POST', `/api/rules/import?mode=${mode}&apply=${apply}`, form);
+  },
 
   reviews: () => request<ReviewSummary[]>('GET', '/api/reviews'),
   review: (id: string) => request<ReviewDetail>('GET', `/api/reviews/${id}`),

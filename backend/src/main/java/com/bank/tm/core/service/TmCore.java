@@ -19,6 +19,8 @@ import com.bank.tm.core.risk.RiskRule;
 import com.bank.tm.core.rules.ConditionEvaluator;
 import com.bank.tm.core.rules.Operator;
 import com.bank.tm.core.rules.OperatorRegistry;
+import com.bank.tm.core.rules.RuleAdminService;
+import com.bank.tm.core.rules.RuleCatalog;
 import com.bank.tm.core.rules.RuleRepository;
 import com.bank.tm.core.rules.ThreatCandidateEngine;
 import com.bank.tm.core.settings.EndpointPolicy;
@@ -49,19 +51,22 @@ public final class TmCore {
                          EmbeddingProvider embeddings, Executor executor, TmSettings settings, int llmMaxAttempts,
                          List<DocumentParser> extraParsers, List<Operator> extraOperators, List<RiskRule> codeRiskRules,
                          SystemSettings initialSettings, SecretCipher cipher, EndpointPolicy endpointPolicy,
-                         Path knowledgeDir) {
+                         Path knowledgeDir, Path rulesOverrideDir) {
 
         public Config(Path datasetsDir, Path uploadsDir, ReviewStore store, LlmClient llmClient, EmbeddingProvider embeddings,
                       Executor executor, TmSettings settings, int llmMaxAttempts, List<DocumentParser> extraParsers,
                       List<Operator> extraOperators, List<RiskRule> codeRiskRules) {
             this(datasetsDir, uploadsDir, store, llmClient, embeddings, executor, settings, llmMaxAttempts, extraParsers,
-                    extraOperators, codeRiskRules, null, new SecretCipher(null), EndpointPolicy.permissive(), null);
+                    extraOperators, codeRiskRules, null, new SecretCipher(null), EndpointPolicy.permissive(), null, null);
         }
     }
 
     public final ReviewStore store;
     public final OperatorRegistry operators;
     public final RuleRepository rules;
+    /** Kural koşullarında kullanılabilen alan/operatör/değer sözlüğü (ekran ve Excel). */
+    public final RuleCatalog ruleCatalog;
+    public final RuleAdminService ruleAdmin;
     public final KnowledgeBase knowledgeBase;
     public final Retriever retriever;
     /** Global açık kaynak dosyaların JSONL'e alınması ve zenginleştirilmesi; knowledgeDir tanımsızsa null. */
@@ -90,7 +95,9 @@ public final class TmCore {
         SwitchableEmbeddingProvider embeddingProvider = new SwitchableEmbeddingProvider(c.embeddings());
         this.operators = new OperatorRegistry();
         c.extraOperators().forEach(operators::register);
-        this.rules = new RuleRepository(c.datasetsDir().resolve("rules"), operators);
+        this.rules = new RuleRepository(c.datasetsDir().resolve("rules"), c.rulesOverrideDir(), operators);
+        this.ruleCatalog = new RuleCatalog(operators);
+        this.ruleAdmin = new RuleAdminService(rules, ruleCatalog);
         List<Path> kbDirs = new java.util.ArrayList<>(List.of(c.datasetsDir().resolve("knowledge-base")));
         if (c.knowledgeDir() != null) { // sıra önemli: sonraki dizin aynı id'li kaydı geçersiz kılar
             kbDirs.add(c.knowledgeDir().resolve("global"));

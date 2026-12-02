@@ -1,8 +1,17 @@
 # Kural motoru ve risk motoru
 
-Faz 1'de Drools kullanılmaz. Kurallar `datasets/rules/` altındaki JSON dosyalarında tutulur, backend açılışta
-yükler ve **Kurallar ve risk** ekranındaki "Kuralları yeniden yükle" (veya `POST /api/rules/reload`) ile yeniden
-başlatmadan güncellenir. Hatalı bir dosya yüklenmez; önceki geçerli kurallar kullanılmaya devam eder.
+Faz 1'de Drools kullanılmaz. Kurallar JSON dosyalarında tutulur. `datasets/rules/` uygulamayla gelen varsayılanlardır.
+**Kurallar ve risk** ekranından yapılan ekleme, güncelleme, silme ve Excel ile toplu yükleme `data/rules/` altına
+yazılır ve aynı adlı varsayılan dosyanın yerine geçer (deploy'larda korunur; `datasets/rules` içindeki sonraki
+değişiklikler, ekrandan "Varsayılanlara dön" denene kadar o dosyaya yansımaz). Her kayıtta dosya sürümü `+rN` ile
+artar; önceki hâller ve kimin değiştirdiği `data/rules/history/` altında saklanır. Değiştirme yetkisi
+`tm.security.settings-admins` listesindedir. Dosyalar sunucuda elle düzenlenirse `POST /api/rules/reload` ile yeniden
+yüklenir; hatalı dosya yüklenmez.
+
+Ekran ve Excel koşulları Türkçe etiketlerle gösterir (`core/rules/RuleCatalog.java`). Excel koşul yazımı örneği:
+`[Öğe: STRIDE sınıfı] eşittir "Süreç" VE [Öğe: internete açık] evet`.
+
+Risk seviyeleri (Düşük–Kritik) ve 1–5 ölçeği sabittir; ekrandan seviye eşikleri ve STRIDE varsayılanları değiştirilir.
 
 | Dosya | İçerik |
 | --- | --- |
@@ -26,7 +35,7 @@ Bilinmeyen operatör kural yüklenirken reddedilir.
 ## Kullanılabilir fact'ler
 
 Kurallar yalnızca onaylı sistem modelinden türetilen bu anahtarları görür (`core/rules/Facts.java`).
-Yeni bir bilgiye kural yazmak için önce oraya eklenmelidir.
+Yeni bir bilgiye kural yazmak için önce oraya, ekranda seçilebilmesi için de `RuleCatalog.java`'ya eklenmelidir.
 
 | Anahtar | Bileşen kuralı | Akış kuralı | Açıklama |
 | --- | --- | --- | --- |
