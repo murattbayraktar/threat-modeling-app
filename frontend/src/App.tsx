@@ -44,6 +44,8 @@ export default function App() {
   const [menuCollapsed, setMenuCollapsed] = useState(readMenuCollapsed);
   useUnsavedGuard();
   const { pathname } = useLocation();
+  // İnceleme sayfası tam genişlikte açılır; geri dönüş sayfa başlığındaki bağlantıdadır
+  const focused = pathname.startsWith('/reviews/');
 
   useEffect(() => {
     const name = PAGE_TITLES[pathname] ?? (pathname.startsWith('/reviews/') ? 'İnceleme' : null);
@@ -74,7 +76,7 @@ export default function App() {
   return (
     <MetaContext.Provider value={meta}>
       <div className="layout">
-        <nav className={'side' + (menuCollapsed ? ' collapsed' : '')} aria-label="Ana menü">
+        {!focused && <nav className={'side' + (menuCollapsed ? ' collapsed' : '')} aria-label="Ana menü">
           <div className="side-head">
             <button
               type="button"
@@ -101,12 +103,11 @@ export default function App() {
               </span>
             </div>
           </div>
-          <div className="nav-group">İnceleme</div>
+          <NavLink to="/new" className="nav-new" title="Yeni inceleme">
+            <span aria-hidden="true">+</span><span className="nav-label">Yeni inceleme</span>
+          </NavLink>
           <NavItem to="/" end icon="list">İncelemeler</NavItem>
-          <NavItem to="/new" icon="plus">Yeni inceleme</NavItem>
-          <div className="nav-group">Bilgi ve kurallar</div>
-          <NavItem to="/knowledge" end icon="book">Bilgi tabanı (RAG)</NavItem>
-          <NavItem to="/knowledge/bank" icon="history">Banka geçmiş review'ları</NavItem>
+          <NavItem to="/knowledge" icon="book">Bilgi tabanı</NavItem>
           <NavItem to="/rules" icon="rules">Kurallar ve risk</NavItem>
           <NavItem to="/metrics" icon="chart">İzleme metrikleri</NavItem>
           <div className="nav-group">Yönetim</div>
@@ -132,7 +133,7 @@ export default function App() {
               />
             </label>
           </div>
-        </nav>
+        </nav>}
         <main className="main">
           {error && <div className="notice error">{error}</div>}
           <Routes>
@@ -154,9 +155,7 @@ export default function App() {
 
 const ICONS: Record<string, JSX.Element> = {
   list: <><path d="M8 6h12M8 12h12M8 18h12" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></>,
-  plus: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8v8M8 12h8" /></>,
   book: <><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 19V5" /><path d="M9 7h6" /></>,
-  history: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></>,
   rules: <><path d="M5 4h14v16H5z" /><path d="M9 9l2 2 4-4M9 15h6" /></>,
   chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
   flask: <><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /><path d="M8 15h8" /></>,

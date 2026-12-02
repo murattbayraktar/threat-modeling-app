@@ -43,6 +43,12 @@ export default function NewReview() {
   const pickButton = useRef<HTMLButtonElement>(null);
   const [samples, setSamples] = useState<Sample[]>([]);
   const [preview, setPreview] = useState<FileEntry | null>(null);
+  const [step, setStep] = useState(1);
+  // Eksik alan başka adımdaysa önce o adım açılır, odak çizimden sonra taşınır
+  useEffect(() => {
+    if (missing === 'title') titleInput.current?.focus();
+    if (missing === 'files') pickButton.current?.focus();
+  }, [missing, step]);
 
   const releaseGuard = useUnsaved(
     !!(title || businessUnit || owner || files.length) || projectType !== 'NEW_APPLICATION' || dataClassification !== 'GIZLI'
@@ -153,12 +159,12 @@ export default function NewReview() {
     setMissing(null);
     if (!title.trim()) {
       setMissing('title');
-      titleInput.current?.focus();
+      setStep(1);
       return setError('Proje adı zorunlu');
     }
     if (files.length === 0) {
       setMissing('files');
-      pickButton.current?.focus();
+      setStep(3);
       return setError('En az bir doküman ekleyin');
     }
     setBusy(true);
@@ -204,14 +210,23 @@ export default function NewReview() {
     }
   }
 
+  const STEPS = ['Proje bilgileri', 'Ön sorular', `Dokümanlar${files.length ? ` (${files.length})` : ''}`];
+
   return (
-    <>
+    <div className="page-narrow">
       <div className="stack" style={{ gap: 4 }}>
         <h1>Yeni inceleme</h1>
         <span className="muted">Proje bilgilerini girin ve dokümanları yükleyin. Ayrıştırma bitince mimari model taslağı hazırlanır.</span>
       </div>
-      <div className="split">
-        <div className="grow stack">
+      <ol className="steps">
+        {STEPS.map((label, i) => (
+          <li key={i}>
+            <button type="button" className={i + 1 < step ? 'done' : undefined} aria-current={step === i + 1 ? 'step' : undefined} onClick={() => setStep(i + 1)}>{i + 1} · {label}</button>
+          </li>
+        ))}
+      </ol>
+      {step === 1 && (
+        <>
           <section className="card stack">
             <h2>Proje bilgileri</h2>
             <label className="field">Proje adı<input ref={titleInput} aria-invalid={missing === 'title'} value={title} onChange={(e) => { setTitle(e.target.value); if (missing === 'title') { setMissing(null); setError(null); } }} placeholder="Ör. Tedarikçi fatura entegrasyonu" /></label>
@@ -230,6 +245,10 @@ export default function NewReview() {
               </label>
             </div>
           </section>
+        </>
+      )}
+      {step === 2 && (
+        <>
           <section className="card stack">
             <h2>Ön sorular</h2>
             <span className="muted small">Cevaplar model çıkarımında bağlam olarak kullanılır; tehdit ve risk kuralları da bu cevaplara bakabilir.</span>
@@ -240,11 +259,12 @@ export default function NewReview() {
               ['usesAi', 'Yapay zekâ veya dil modeli kullanılıyor mu?'],
               ['payment', 'Ödeme veya para transferi var mı?'],
             ] as const).map(([k, q]) => (
-              <div key={k} className="row between" style={{ borderBottom: '1px solid var(--line-2)', paddingBottom: 8 }}>
-                <span>{q}</span>
-                <span className="row">
-                  <label><input type="radio" checked={answers[k] === true} onChange={() => setAnswers({ ...answers, [k]: true })} /> Evet</label>
-                  <label><input type="radio" checked={answers[k] === false} onChange={() => setAnswers({ ...answers, [k]: false })} /> Hayır</label>
+              <div key={k} className="question">
+                <span id={`q-${k}`}>{q}</span>
+                <span className="yesno" role="group" aria-labelledby={`q-${k}`}>
+                  {([[true, 'Evet'], [false, 'Hayır']] as const).map(([v, text]) => (
+                    <button key={text} type="button" className={'btn' + (answers[k] === v ? ' on' : '')} aria-pressed={answers[k] === v} onClick={() => setAnswers({ ...answers, [k]: v })}>{text}</button>
+                  ))}
                 </span>
               </div>
             ))}
@@ -254,34 +274,10 @@ export default function NewReview() {
               </select>
             </label>
           </section>
-          <section className="card stack">
-            <h2>LLM ve metin çıkarımı</h2>
-            <div className="row">
-              <label className="row"><input type="radio" checked={llmMode === 'SERVER'} onChange={() => setLlmMode('SERVER')} />
-                Sunucu ({meta?.llm.serverProvider ?? '…'} · {meta?.llm.serverModel ?? ''})</label>
-              <label className="row"><input type="radio" checked={llmMode === 'BROWSER'} disabled={meta?.llm.browserEnabled === false} onChange={() => setLlmMode('BROWSER')} />
-                Tarayıcı (WebLLM, WebGPU gerekir)</label>
-            </div>
-            {extractionAvailable ? (
-              <label className="row"><input type="checkbox" checked={browserExtract} onChange={(e) => setBrowserExtract(e.target.checked)} />
-                Metni tarayıcıda çıkar: {extractLabel}</label>
-            ) : (
-              <span className="small muted">Tarayıcıda metin çıkarımı ve OCR sistem parametrelerinde kapalı; dokümanlar yalnızca sunucuda ayrıştırılır.</span>
-            )}
-            {imagesEnabled && (
-              <>
-                <label className="row"><input type="checkbox" checked={useImages} disabled={llmMode !== 'SERVER'} onChange={(e) => setSendImages(e.target.checked)} />
-                  Kaynak görselleri de modele gönder (PDF sayfaları ve görseller, en fazla {maxImages})</label>
-                <span className="small muted">
-                  {llmMode === 'SERVER'
-                    ? 'Sayfa görselleri metne ek olarak sunucuya yüklenir, saklanır ve LLM\'e gönderilir. Görseller maskelenmez. Örnek projelerde uygulanmaz.'
-                    : 'Tarayıcı LLM görsel desteklemez; yalnızca metin kullanılır.'}
-                </span>
-              </>
-            )}
-          </section>
-        </div>
-        <div className="side-panel stack">
+        </>
+      )}
+      {step === 3 && (
+        <>
           <section className="card stack">
             <div className="row between"><h2 style={{ margin: 0 }}>Dokümanlar</h2><span className="muted small">{files.length} dosya</span></div>
             <div
@@ -313,11 +309,44 @@ export default function NewReview() {
               </div>
             ))}
             <div className="notice info small">Dokümanlar banka içinde işlenir. Doküman içeriği LLM'e yalnızca bilgi kaynağı olarak, talimatlardan ayrılmış biçimde verilir.</div>
-            <ErrorNotice message={error} />
-            <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn primary" disabled={busy} onClick={submit}>{busy ? 'Hazırlanıyor…' : 'İncelemeyi başlat'}</button>
-            </div>
           </section>
+          <details className="card">
+            <summary><strong>Gelişmiş: LLM ve metin çıkarımı</strong> <span className="muted small">({llmMode === 'SERVER' ? 'Sunucu LLM' : 'Tarayıcı LLM'})</span></summary>
+            <div className="stack" style={{ marginTop: 16 }}>
+            <div className="row">
+              <label className="row"><input type="radio" checked={llmMode === 'SERVER'} onChange={() => setLlmMode('SERVER')} />
+                Sunucu ({meta?.llm.serverProvider ?? '…'} · {meta?.llm.serverModel ?? ''})</label>
+              <label className="row"><input type="radio" checked={llmMode === 'BROWSER'} disabled={meta?.llm.browserEnabled === false} onChange={() => setLlmMode('BROWSER')} />
+                Tarayıcı (WebLLM, WebGPU gerekir)</label>
+            </div>
+            {extractionAvailable ? (
+              <label className="row"><input type="checkbox" checked={browserExtract} onChange={(e) => setBrowserExtract(e.target.checked)} />
+                Metni tarayıcıda çıkar: {extractLabel}</label>
+            ) : (
+              <span className="small muted">Tarayıcıda metin çıkarımı ve OCR sistem parametrelerinde kapalı; dokümanlar yalnızca sunucuda ayrıştırılır.</span>
+            )}
+            {imagesEnabled && (
+              <>
+                <label className="row"><input type="checkbox" checked={useImages} disabled={llmMode !== 'SERVER'} onChange={(e) => setSendImages(e.target.checked)} />
+                  Kaynak görselleri de modele gönder (PDF sayfaları ve görseller, en fazla {maxImages})</label>
+                <span className="small muted">
+                  {llmMode === 'SERVER'
+                    ? 'Sayfa görselleri metne ek olarak sunucuya yüklenir, saklanır ve LLM\'e gönderilir. Görseller maskelenmez. Örnek projelerde uygulanmaz.'
+                    : 'Tarayıcı LLM görsel desteklemez; yalnızca metin kullanılır.'}
+                </span>
+              </>
+            )}
+            </div>
+          </details>
+        </>
+      )}
+      <ErrorNotice message={error} />
+      <div className="row between step-foot">
+        <button type="button" className="btn" disabled={step === 1} onClick={() => setStep(step - 1)}>Geri</button>
+        {step < 3
+          ? <button type="button" className="btn primary" onClick={() => setStep(step + 1)}>Devam</button>
+          : <button type="button" className="btn primary" disabled={busy} onClick={submit}>{busy ? 'Hazırlanıyor…' : 'İncelemeyi başlat'}</button>}
+      </div>
           {samples.length > 0 && (
             <section className="card stack">
               <h2 style={{ margin: 0 }}>Örnek projeler</h2>
@@ -334,14 +363,12 @@ export default function NewReview() {
               ))}
             </section>
           )}
-        </div>
-      </div>
       {preview && (
         <div className="card stack">
           <div className="row between"><h2 style={{ margin: 0 }}>{preview.file.name} – tarayıcıda çıkarılan metin</h2><button className="btn small" onClick={() => setPreview(null)}>Kapat</button></div>
           <pre className="code">{preview.text}</pre>
         </div>
       )}
-    </>
+    </div>
   );
 }

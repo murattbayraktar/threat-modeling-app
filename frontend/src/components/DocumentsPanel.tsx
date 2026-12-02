@@ -29,7 +29,7 @@ export default function DocumentsPanel({ reviewId, documents, version }: { revie
               {documents.map((d) => (
                 <tr key={d.id}>
                   <td className="mono">{d.documentKey}</td>
-                  <td style={{ fontWeight: 600 }}>{d.fileName}</td>
+                  <td className="file-cell" style={{ fontWeight: 600 }}>{d.fileName}</td>
                   <td><span className="pill gray">{extractionLabel(d.extractionMethod)}</span></td>
                   <td>{d.sections}</td>
                   <td>{d.chars}</td>

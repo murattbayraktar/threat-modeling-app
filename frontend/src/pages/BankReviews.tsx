@@ -1,3 +1,4 @@
+import KnowledgeTabs from '../components/KnowledgeTabs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { BankJob, BankJobStatus, BankRecord } from '../api/types';
@@ -40,6 +41,7 @@ export default function BankReviews() {
         <h1>Banka geçmiş review'ları</h1>
         <span className="muted">Geçmiş inceleme dokümanlarından tehdit ve karar kayıtları çıkarılır; onayınızdan sonra bilgi tabanına (bankaya özel) eklenir ve yeni incelemelerde emsal olarak kullanılır.</span>
       </div>
+      <KnowledgeTabs />
       <Steps job={active} />
       {error && <div className="notice error">{error}</div>}
       {!active && <UploadCard onCreated={(j) => { upsert(j); setActiveId(j.id); }} onError={setError} />}

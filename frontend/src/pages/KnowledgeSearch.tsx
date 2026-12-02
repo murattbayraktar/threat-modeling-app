@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { GlobalSeedStatus, KnowledgeInfo, RetrievedChunk } from '../api/types';
 import { SOURCE_LABEL } from '../lib/labels';
+import KnowledgeTabs from '../components/KnowledgeTabs';
 
 /** Bilgi tabanında arama: RAG'in getirme katmanı LLM'e gitmeden doğrudan kullanılabilir. */
 export default function KnowledgeSearch() {
@@ -49,9 +50,10 @@ export default function KnowledgeSearch() {
   return (
     <>
       <div className="stack" style={{ gap: 4 }}>
-        <h1>Bilgi tabanı (RAG)</h1>
+        <h1>Bilgi tabanı</h1>
         <span className="muted">OWASP, STRIDE, MITRE ATT&CK, CWE, banka kontrol kataloğu ve geçmiş incelemelerde arama. Kaynaklar datasets/knowledge-base altındadır.</span>
       </div>
+      <KnowledgeTabs />
       {info && (
         <div className="card row between">
           <div className="row">
@@ -73,27 +75,29 @@ export default function KnowledgeSearch() {
                 : seed.message || (seed.finishedAt ? 'Son çalıştırma tamamlandı.' : 'Henüz çalıştırılmadı.')}
               {info?.scopes && ` · Global: ${info.scopes.GLOBAL ?? 0}, Banka: ${info.scopes.BANK ?? 0}`}
             </span>
-            {seed.errors?.map((m, i) => <span key={i} className="small" style={{ color: 'var(--danger, #b00020)' }}>{m}</span>)}
+            {seed.errors?.map((m, i) => <span key={i} className="small" style={{ color: 'var(--crit)' }}>{m}</span>)}
           </div>
           <button className="btn small" disabled={seed.running} onClick={startSeed}>Yeniden tara / zenginleştir</button>
         </div>
       )}
-      <section className="card stack">
-        <div className="row">
-          <input style={{ flex: 1, minWidth: 260 }} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} aria-label="Sorgu" />
-          <input style={{ width: 240 }} placeholder="Etiket önceliği (ör. SPOOFING, API)" value={tags} onChange={(e) => setTags(e.target.value)} />
-          <button className="btn primary" onClick={search}>Ara</button>
-        </div>
-        <div className="row small">
+      <div className="row">
+        <input type="search" style={{ flex: '2 1 320px' }} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} aria-label="Sorgu" />
+        <input style={{ flex: '1 1 220px' }} placeholder="Etiket önceliği (ör. SPOOFING, API)" aria-label="Etiket önceliği" value={tags} onChange={(e) => setTags(e.target.value)} />
+        <button className="btn primary" onClick={search}>Ara</button>
+      </div>
+      {error && <div className="notice error">{error}</div>}
+      <div className="side-layout">
+        <fieldset className="facets card">
+          <legend>Kaynak</legend>
           {Object.keys(SOURCE_LABEL).map((s) => (
-            <label key={s} className="row" style={{ gap: 4 }}>
+            <label key={s}>
               <input type="checkbox" checked={sources.includes(s)} onChange={(e) => setSources(e.target.checked ? [...sources, s] : sources.filter((x) => x !== s))} />
               {SOURCE_LABEL[s]}
             </label>
           ))}
-        </div>
-      </section>
-      {error && <div className="notice error">{error}</div>}
+        </fieldset>
+        <div className="content" style={{ gap: 16 }}>
+          {results.length === 0 && <div className="card muted">Bir sorgu yazıp Ara'ya basın. Kaynak seçilmezse tümünde aranır.</div>}
       {results.map((r) => (
         <div key={r.chunk.id} className="card stack" style={{ gap: 6 }}>
           <div className="row between">
@@ -109,6 +113,8 @@ export default function KnowledgeSearch() {
           </div>
         </div>
       ))}
+        </div>
+      </div>
     </>
   );
 }
