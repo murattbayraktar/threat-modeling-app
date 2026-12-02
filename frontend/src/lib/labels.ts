@@ -79,7 +79,7 @@ export const PROJECT_TYPE_LABEL: Record<string, string> = {
 
 export function levelClass(level?: string) {
   switch (level) {
-    case 'CRITICAL': return 'pill red';
+    case 'CRITICAL': return 'pill crit';
     case 'HIGH': return 'pill orange';
     case 'MEDIUM': return 'pill yellow';
     case 'LOW': return 'pill gray';

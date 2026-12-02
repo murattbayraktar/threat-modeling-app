@@ -1,5 +1,5 @@
 const COLORS = (score: number) =>
-  score >= 17 ? ['#fee2e2', '#991b1b'] : score >= 10 ? ['#ffedd5', '#9a3412'] : score >= 5 ? ['#fef9c3', '#854d0e'] : ['#f3f4f6', '#626a73'];
+  score >= 17 ? ['#9f1239', '#ffffff'] : score >= 10 ? ['#ffedd5', '#9a3412'] : score >= 5 ? ['#fef3c7', '#713f12'] : ['#eef0f4', '#344054'];
 
 /** 5x5 olasılık × etki matrisi. matrix[olasılık-1][etki-1] = tehdit sayısı. */
 export default function RiskMatrix({ matrix }: { matrix: number[][] }) {
@@ -13,8 +13,8 @@ export default function RiskMatrix({ matrix }: { matrix: number[][] }) {
             const [bg, fg] = COLORS(l * i);
             const v = matrix[l - 1]?.[i - 1] ?? 0;
             return (
-              <div key={i} className="cell" role="cell" style={{ background: bg, color: v ? fg : '#b9bec5' }} title={`Olasılık ${l} × Etki ${i} = ${l * i}`}>
-                {v}
+              <div key={i} className="cell" role="cell" style={{ background: bg, color: fg }} title={`Olasılık ${l} × Etki ${i} = ${l * i}`}>
+                {v || ''}
               </div>
             );
           })}

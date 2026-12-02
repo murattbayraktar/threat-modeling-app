@@ -6,13 +6,13 @@ import { AUTH_LABEL, COMPONENT_TYPE_LABEL, DATA_CLASS_LABEL, ZONE_LABEL } from '
  * Mimari modelin görsel hali (DFD benzeri):
  *  - Sütunlar güven bölgeleridir (İnternet → Üçüncü taraf → DMZ → İç ağ → Bilinmiyor); kesikli çerçeve = güven sınırı.
  *  - Kutu biçimi öğe türünü gösterir: dış varlık (köşeli, gri), süreç (yuvarlak, beyaz), veri deposu (silindir).
- *  - Oklar veri akışlarıdır: kırmızı = güven sınırını geçiyor, gri = bölge içi, kesikli = şifresiz / bilinmiyor.
+ *  - Oklar veri akışlarıdır: mavi = güven sınırını geçiyor, gri = bölge içi, kesikli = şifresiz / bilinmiyor.
  * Harici kütüphane kullanmaz; yerleşim burada hesaplanır. Model değiştikçe (analist düzenlemesi) anında yeniden çizilir.
  */
 
 const ZONE_ORDER = ['INTERNET', 'THIRD_PARTY', 'DMZ', 'INTERNAL', 'UNKNOWN'];
 const ZONE_STYLE: Record<string, { fill: string; stroke: string; label: string }> = {
-  INTERNET: { fill: '#fdf1f3', stroke: '#e3a3ae', label: '#9b0c23' },
+  INTERNET: { fill: '#eef2fc', stroke: '#9fb0e0', label: '#182f75' },
   THIRD_PARTY: { fill: '#f6f6f7', stroke: '#b9bec5', label: '#3a4149' },
   DMZ: { fill: '#f8f6f4', stroke: '#c9c2bb', label: '#3a4149' },
   INTERNAL: { fill: '#f3f5f7', stroke: '#b9bec5', label: '#3a4149' },
@@ -23,7 +23,7 @@ const STORE = new Set(['DATABASE', 'FILE_STORAGE', 'MESSAGE_QUEUE']);
 const kindOf = (c: Component) => (EXTERNAL.has(c.type) ? 'EXTERNAL' : STORE.has(c.type) ? 'STORE' : 'PROCESS');
 
 const C = {
-  ink: '#1d2125', muted: '#626a73', line: '#8a929b', red: '#c8102e', redDark: '#9b0c23', amber: '#b45309',
+  ink: '#101828', muted: '#475467', line: '#7a8397', cross: '#2446a8', crossDark: '#182f75', amber: '#9a3412',
   dim: 0.18,
 };
 
@@ -310,7 +310,7 @@ export default function ArchitectureDiagram({ model, badges, badgeLabel = 'tehdi
     <div className="stack" style={{ gap: 10 }}>
       <div className="row between">
         <div className="dlegend">
-          <span><svg width="26" height="10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" stroke={C.red} strokeWidth="2" /></svg>Güven sınırını geçen akış</span>
+          <span><svg width="26" height="10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" stroke={C.cross} strokeWidth="2" /></svg>Güven sınırını geçen akış</span>
           <span><svg width="26" height="10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" stroke={C.line} strokeWidth="2" /></svg>Bölge içi akış</span>
           <span><svg width="26" height="10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" stroke={C.line} strokeWidth="2" strokeDasharray="5 4" /></svg>Şifresiz / bilinmiyor</span>
           <span><svg width="14" height="14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="6" fill="#fff7e6" stroke={C.amber} /></svg>Kimlik doğrulama bilinmiyor</span>
@@ -340,7 +340,7 @@ export default function ArchitectureDiagram({ model, badges, badgeLabel = 'tehdi
           onClick={() => setSelected(null)}
         >
           <defs>
-            {[['gray', C.line], ['red', C.red], ['dark', C.ink]].map(([k, col]) => (
+            {[['gray', C.line], ['cross', C.cross], ['dark', C.ink]].map(([k, col]) => (
               <marker key={k} id={`arr-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M1 1L9 5L1 9z" fill={col} />
               </marker>
@@ -364,7 +364,7 @@ export default function ArchitectureDiagram({ model, badges, badgeLabel = 'tehdi
           })}
 
           {edges.map((e) => {
-            const col = e.crosses ? C.red : C.line;
+            const col = e.crosses ? C.cross : C.line;
             const active = selected === e.f.id || hover === e.f.id;
             return (
               <g
@@ -378,10 +378,10 @@ export default function ArchitectureDiagram({ model, badges, badgeLabel = 'tehdi
                 <title>{`${e.f.id}: ${names[e.f.source]} → ${names[e.f.target]}${e.f.description ? ' – ' + e.f.description : ''}`}</title>
                 <path d={e.d} fill="none" stroke="transparent" strokeWidth="12" />
                 <path d={e.d} fill="none" stroke={active ? C.ink : col} strokeWidth={active ? 2.4 : e.crosses ? 1.8 : 1.4}
-                  strokeDasharray={e.weak ? '6 4' : undefined} markerEnd={`url(#arr-${active ? 'dark' : e.crosses ? 'red' : 'gray'})`} />
+                  strokeDasharray={e.weak ? '6 4' : undefined} markerEnd={`url(#arr-${active ? 'dark' : e.crosses ? 'cross' : 'gray'})`} />
                 <g transform={`translate(${e.lx}, ${e.ly})`}>
                   <rect x="-15" y="-9" width="30" height="18" rx="9" fill={e.unknownAuth ? '#fff7e6' : '#ffffff'} stroke={e.unknownAuth ? C.amber : active ? C.ink : col} strokeWidth="1" />
-                  <text x="0" y="4" fontSize="10.5" fontWeight="700" textAnchor="middle" fill={e.unknownAuth ? C.amber : e.crosses ? C.redDark : C.muted}>{e.f.id}</text>
+                  <text x="0" y="4" fontSize="10.5" fontWeight="700" textAnchor="middle" fill={e.unknownAuth ? C.amber : e.crosses ? C.crossDark : C.muted}>{e.f.id}</text>
                   {badges?.[e.f.id] ? <Badge x={15} y={-9} n={badges[e.f.id]} /> : null}
                 </g>
               </g>
@@ -416,12 +416,12 @@ export default function ArchitectureDiagram({ model, badges, badgeLabel = 'tehdi
                   <rect x={x} y={y} width={NODE_W} height={NODE_H} rx={k === 'EXTERNAL' ? 2 : 12} fill={fill} stroke={stroke} strokeWidth={sw} strokeDasharray={dash} />
                 )}
                 {c.internetFacing && k !== 'EXTERNAL' && (
-                  <rect x={x + (k === 'STORE' ? 0 : 0.6)} y={y + (k === 'STORE' ? 12 : 10)} width="3.5" height={NODE_H - (k === 'STORE' ? 24 : 20)} rx="1.5" fill={C.red} />
+                  <rect x={x + (k === 'STORE' ? 0 : 0.6)} y={y + (k === 'STORE' ? 12 : 10)} width="3.5" height={NODE_H - (k === 'STORE' ? 24 : 20)} rx="1.5" fill={C.cross} />
                 )}
                 <text x={x + 14} y={textY} fontSize="13" fontWeight="600" fill={C.ink}>{truncate(c.name, 22)}</text>
                 <text x={x + 14} y={textY + 17} fontSize="11" fill={C.muted}>
                   {c.id} · {truncate(COMPONENT_TYPE_LABEL[c.type] ?? c.type, 15)}
-                  {c.internetFacing ? <tspan fill={C.red} fontWeight="600"> · internet</tspan> : null}
+                  {c.internetFacing ? <tspan fill={C.cross} fontWeight="600"> · internet</tspan> : null}
                 </text>
                 {badges?.[c.id] ? <Badge x={x + NODE_W} y={y} n={badges[c.id]} /> : null}
                 {flagged?.has(c.id) && !badges?.[c.id] ? (
@@ -467,7 +467,7 @@ export default function ArchitectureDiagram({ model, badges, badgeLabel = 'tehdi
 function Badge({ x, y, n }: { x: number; y: number; n: number }) {
   return (
     <g transform={`translate(${x}, ${y})`}>
-      <circle r="10" fill="#c8102e" stroke="#fff" strokeWidth="2" />
+      <circle r="10" fill="#101828" stroke="#fff" strokeWidth="2" />
       <text y="3.8" fontSize="10.5" fontWeight="700" fill="#fff" textAnchor="middle">{n > 99 ? '99+' : n}</text>
     </g>
   );

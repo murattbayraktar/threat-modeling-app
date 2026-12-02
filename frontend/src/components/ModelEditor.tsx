@@ -201,7 +201,7 @@ export default function ModelEditor({ reviewId, version, onChanged }: { reviewId
         <div className="kpis">
           <Kpi label="Bileşen" value={model.components.length} />
           <Kpi label="Veri akışı" value={model.dataFlows.length} />
-          <Kpi label="Sınırı geçen akış" value={counts.crossing} tone={counts.crossing ? 'brand' : undefined} />
+          <Kpi label="Sınırı geçen akış" value={counts.crossing} tone={counts.crossing ? 'accent' : undefined} />
           <Kpi label="Eksik bilgi" value={counts.questions} tone={counts.questions ? 'warn' : undefined} onClick={() => setSelected(null)} />
           <Kpi label="Uyarı / hata" value={counts.warnings + counts.errors} tone={counts.errors ? 'error' : counts.warnings ? 'warn' : undefined} onClick={() => setSelected(null)} />
           <Kpi label="Düşük güven" value={counts.low} tone={counts.low ? 'warn' : undefined} onClick={() => setSelected(null)} />
@@ -274,7 +274,7 @@ export default function ModelEditor({ reviewId, version, onChanged }: { reviewId
                       <td className="mono">{f.id}</td>
                       <td>
                         <strong>{names[f.source] ?? f.source}</strong> <span className={crosses(f) ? 'arrow-cross' : 'muted'}>→</span> <strong>{names[f.target] ?? f.target}</strong>
-                        {crosses(f) && <div className="small" style={{ color: 'var(--brand-dark)' }}>Güven sınırını geçiyor</div>}
+                        {crosses(f) && <div className="small" style={{ color: 'var(--action)' }}>Güven sınırını geçiyor</div>}
                       </td>
                       <td>{f.protocol ?? <span className="muted">–</span>}</td>
                       <td className={f.authentication === 'UNKNOWN' ? 'warn-text' : undefined}>{AUTH_LABEL[f.authentication]}</td>
@@ -362,7 +362,7 @@ export default function ModelEditor({ reviewId, version, onChanged }: { reviewId
 
 /* ----------------------------------------------------------------- yardımcı bileşenler */
 
-function Kpi({ label, value, tone, onClick }: { label: string; value: number; tone?: 'brand' | 'warn' | 'error'; onClick?: () => void }) {
+function Kpi({ label, value, tone, onClick }: { label: string; value: number; tone?: 'accent' | 'warn' | 'error'; onClick?: () => void }) {
   return (
     <div className={'kpi' + (tone ? ' ' + tone : '') + (onClick ? ' clickable' : '')} onClick={onClick}>
       <span className="kpi-v">{value}</span>

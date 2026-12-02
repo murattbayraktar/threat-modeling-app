@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { api } from '../api/client';
 import type { Decision, Mitigation, ReviewDetail, Stride, SystemModel, ThreatView } from '../api/types';
 import { DECISION_LABEL, LEVEL_LABEL, SOURCE_LABEL, STRIDE_LABEL, STRIDE_SHORT, decisionClass, levelClass } from '../lib/labels';
 import { confirmDiscard, useUnsaved } from '../lib/unsaved';
 import ErrorNotice from './ErrorNotice';
+import PaneResizer, { usePaneWidth } from './PaneResizer';
 
 /** Uzman incelemesi: tehditleri kabul/red/yanlış pozitif olarak işaretleme, risk ve önlem düzenleme. */
 export default function ThreatReview({ detail, version, onChanged }: { detail: ReviewDetail; version: number; onChanged: () => void }) {
@@ -20,6 +21,9 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
   // Artırıldığında detay paneli sunucudaki güncel değerlerle yeniden kurulur
   const [revision, setRevision] = useState(0);
   const [detailDirty, setDetailDirty] = useState(false);
+  const [listWidth, setListWidth, resetListWidth] = usePaneWidth('tm-threat-list-width');
+  // Tam listede detay gizlenir ama kaldırılmaz; kaydedilmemiş düzenleme korunur
+  const [fullList, setFullList] = useState(false);
 
   const load = () => api.threats(reviewId).then(setThreats);
   useEffect(() => {
@@ -92,8 +96,20 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
     }
   }
 
+  /** Karar kaydedilince listede sıradaki karar bekleyen tehdide geçilir; yoksa seçim korunur. */
+  function advance(from: string) {
+    const at = shown.findIndex((t) => t.id === from);
+    const next = [...shown.slice(at + 1), ...shown.slice(0, Math.max(at, 0))].find((t) => t.decision === 'PENDING' && t.id !== from);
+    setDetailDirty(false);
+    setSelected(next?.id ?? from);
+  }
+
   function selectThreat(id: string) {
-    if (id !== sel?.id && confirmDiscard()) setSelected(id);
+    if (id !== sel?.id) {
+      if (!confirmDiscard()) return;
+      setSelected(id);
+    }
+    setFullList(false);
   }
 
   return (
@@ -132,10 +148,15 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
           onChanged();
         } catch (e) { setError((e as Error).message); }
       }} />}
-      <div className="split">
-        <section className="grow card flush">
+      <div className={'threat-layout' + (fullList ? ' full' : '')} style={{ '--list-w': `${listWidth}px` } as CSSProperties}>
+        <section className="threat-listing card flush" aria-label="Tehdit listesi">
           <div className="card-head">
-            <div className="row threat-filters">
+            <div className="row between" style={{ flexBasis: '100%', gap: 8 }}>
+              <strong>{shown.length === threats.length ? `${threats.length} tehdit` : `${shown.length} / ${threats.length} tehdit`}</strong>
+              <button type="button" className="btn small" aria-pressed={fullList} onClick={() => setFullList(!fullList)}>{fullList ? 'Bölünmüş görünüm' : 'Tam liste'}</button>
+            </div>
+            <div className="row threat-filters" style={{ gap: 8, flex: 1 }}>
+              <input type="search" placeholder="Ara" aria-label="Tehdit ara" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
               <select aria-label="Risk filtresi" value={filters.level} onChange={(e) => setFilters({ ...filters, level: e.target.value })}>
                 <option value="">Tüm riskler</option>{Object.keys(LEVEL_LABEL).map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
               </select>
@@ -145,46 +166,40 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
               <select aria-label="Karar filtresi" value={filters.decision} onChange={(e) => setFilters({ ...filters, decision: e.target.value })}>
                 <option value="">Tüm kararlar</option>{Object.keys(DECISION_LABEL).map((d) => <option key={d} value={d}>{DECISION_LABEL[d]}</option>)}
               </select>
-              <input type="search" placeholder="Ara" aria-label="Tehdit ara" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
             </div>
           </div>
-          <div className="scroll-x">
-            <table className="tbl threat-list">
-              <thead><tr><th>ID</th><th>Tehdit</th><th>Hedef</th><th>STRIDE</th><th>Risk</th><th>Skor</th><th>Karar</th></tr></thead>
-              <tbody>
-                {shown.map((t) => (
-                  <tr key={t.id} className={'clickable' + (sel?.id === t.id ? ' selected' : '')} onClick={() => selectThreat(t.id)}>
-                    <td className="muted">{t.code}</td>
-                    <td style={{ minWidth: 180 }}>
-                      {/* Klavye erişimi: Enter/Boşluk tıklaması satırın onClick'ine yükselir */}
-                      <button type="button" className="row-select" aria-current={sel?.id === t.id ? 'true' : undefined}>{t.title}</button>
-                      <div className="row" style={{ gap: 4, marginTop: 2 }}>
-                        {t.aiAdditional && <span className="pill purple">AI ek önerisi</span>}
-                        {!t.ai.applicable && <span className="pill gray">AI: uygulanmaz</span>}
-                        {t.ai.fromRuleTemplate && <span className="pill gray">kural şablonu</span>}
-                        {t.ruleId === 'MANUAL' && <span className="pill blue">manuel</span>}
-                      </div>
-                    </td>
-                    <td>{t.targetName}</td>
-                    <td><span className="pill gray">{STRIDE_SHORT[t.stride]}</span></td>
-                    <td><span className={levelClass(t.level)}>{LEVEL_LABEL[t.level ?? ''] ?? '–'}</span></td>
-                    <td>{t.score ?? '–'}{t.expert.score != null && <span className="small muted"> (uzman)</span>}</td>
-                    <td><span className={decisionClass(t.decision)}>{DECISION_LABEL[t.decision]}</span></td>
-                  </tr>
-                ))}
-                {threats.length > 0 && shown.length === 0 && (
-                  <tr><td colSpan={7} className="muted">
-                    Filtreyle eşleşen tehdit yok.{' '}
-                    <button type="button" className="btn small link" onClick={() => setFilters({ level: '', stride: '', decision: '', q: '' })}>Filtreleri temizle</button>
-                  </td></tr>
+          <div className="threat-items">
+            {shown.map((t) => (
+              <button key={t.id} type="button" className="threat-item" aria-current={sel?.id === t.id ? 'true' : undefined} onClick={() => selectThreat(t.id)}>
+                <span className="row between" style={{ gap: 8 }}>
+                  <span className={levelClass(t.level)}>{LEVEL_LABEL[t.level ?? ''] ?? '–'} · {t.score ?? '–'}{t.expert.score != null ? ' (uzman)' : ''}</span>
+                  <span className={decisionClass(t.decision)}>{DECISION_LABEL[t.decision]}</span>
+                </span>
+                <strong>{t.title}</strong>
+                <span className="small muted">{t.code} · {STRIDE_LABEL[t.stride]} · {t.targetName}</span>
+                {(t.aiAdditional || !t.ai.applicable || t.ai.fromRuleTemplate || t.ruleId === 'MANUAL') && (
+                  <span className="row" style={{ gap: 4 }}>
+                    {t.aiAdditional && <span className="pill gray">AI ek önerisi</span>}
+                    {!t.ai.applicable && <span className="pill gray">AI: uygulanmaz</span>}
+                    {t.ai.fromRuleTemplate && <span className="pill gray">kural şablonu</span>}
+                    {t.ruleId === 'MANUAL' && <span className="pill gray">manuel</span>}
+                  </span>
                 )}
-              </tbody>
-            </table>
+              </button>
+            ))}
+            {threats.length > 0 && shown.length === 0 && (
+              <div className="muted" style={{ padding: 16 }}>
+                Filtreyle eşleşen tehdit yok.{' '}
+                <button type="button" className="btn small link" onClick={() => setFilters({ level: '', stride: '', decision: '', q: '' })}>Filtreleri temizle</button>
+              </div>
+            )}
           </div>
         </section>
+        {!fullList && <PaneResizer width={listWidth} onResize={setListWidth} onReset={resetListWidth} label="Tehdit listesi genişliği" />}
         {sel && <ThreatDetail key={`${sel.id}:${revision}`} threat={sel} editable={editable} onUpdate={(u) => update(sel, u)}
           error={detailError?.id === sel.id ? detailError.message : null}
           onSaved={() => setRevision((v) => v + 1)}
+          onDecided={() => advance(sel.id)}
           // Düzenleme başlayınca seçim sabitlenir; filtre değişince panel başka tehdide geçmez
           onDirtyChange={(d) => { setDetailDirty(d); if (d) setSelected(sel.id); }} />}
       </div>
@@ -192,10 +207,11 @@ export default function ThreatReview({ detail, version, onChanged }: { detail: R
   );
 }
 
-function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyChange }: {
+function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDecided, onDirtyChange }: {
   threat: ThreatView; editable: boolean; error: string | null; onUpdate: (u: Parameters<typeof api.updateThreat>[2]) => Promise<boolean>;
-  onSaved: () => void; onDirtyChange: (dirty: boolean) => void;
+  onSaved: () => void; onDecided: () => void; onDirtyChange: (dirty: boolean) => void;
 }) {
+  const [panel, setPanel] = useState<'controls' | 'ai' | 'sources'>('controls');
   const [title, setTitle] = useState(t.title);
   const [description, setDescription] = useState(t.description);
   const [l, setL] = useState<number | ''>(t.expert.likelihood ?? '');
@@ -229,7 +245,10 @@ function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyCh
       mitigations: mitChanged ? mitigations : undefined,
       note: noteChanged ? note : note || undefined,
     });
-    if (ok) onSaved();
+    if (ok) {
+      onSaved();
+      if (decision && decision !== 'PENDING') onDecided();
+    }
   }
 
   /** Yalnızca risk alanlarını sıfırlar; paneldeki diğer düzenlemeler korunur. */
@@ -241,55 +260,40 @@ function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyCh
   }
 
   const sys = t.system;
+  const noteCount = t.sources.length + t.issues.length;
   return (
-    <aside className="side-panel card stack threat-detail" aria-label="Tehdit detayı">
-      <div className="row" style={{ gap: 6 }}>
-        <span className="pill gray">{t.code}</span>
+    <article className="card stack threat-detail" aria-label="Tehdit detayı">
+      <div className="row" style={{ gap: 8 }}>
+        <span className="mono muted">{t.code}</span>
         <span className="pill gray">{STRIDE_LABEL[t.stride]}</span>
         <span className={levelClass(t.level)}>{LEVEL_LABEL[t.level ?? ''] ?? '–'}</span>
         <span className={decisionClass(t.decision)}>{DECISION_LABEL[t.decision]}</span>
         {dirty && <span className="pill orange">Kaydedilmemiş değişiklik</span>}
       </div>
-      {editable ? <input value={title} onChange={(e) => setTitle(e.target.value)} style={{ fontWeight: 600 }} aria-label="Başlık" /> : <h2 style={{ margin: 0 }}>{t.title}</h2>}
+      {editable ? <input value={title} onChange={(e) => setTitle(e.target.value)} style={{ fontWeight: 600, fontSize: 18 }} aria-label="Başlık" /> : <h2>{t.title}</h2>}
       <div className="small muted">Hedef: {t.targetName} ({t.targetId}) {t.ruleId && `· Kural ${t.ruleId}`}</div>
-      {editable ? <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} aria-label="Açıklama" /> : <p style={{ margin: 0, fontSize: 14 }}>{t.description}</p>}
+      {editable ? <textarea className="threat-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} aria-label="Açıklama" /> : <p className="threat-desc">{t.description}</p>}
 
       {!t.ai.applicable && <div className="notice warn small">AI bu tehdidi uygulanmaz buldu: {t.ai.notApplicableReason}</div>}
-      {t.ai.attackScenario && <div className="small"><strong>Saldırı senaryosu (AI):</strong> {t.ai.attackScenario}</div>}
-      {t.ai.assumptions?.length > 0 && (
-        <div className="small">
-          <strong>AI varsayımları (doğrulayın):</strong>
-          <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{t.ai.assumptions.map((a, idx) => <li key={idx}>{a}</li>)}</ul>
+      <div className="stack" style={{ gap: 8 }}>
+        {t.riskSummary && <span>{t.riskSummary}</span>}
+        <div className="values">
+          <div className="value">
+            <span className="small muted">Sistem (metodoloji)</span>
+            <b>{sys ? `${sys.likelihood} × ${sys.impact} = ${sys.score}` : '–'}</b>
+            <span>{sys && <span className={levelClass(sys.level)}>{LEVEL_LABEL[sys.level]}</span>}</span>
+          </div>
+          <div className="value ai">
+            <span className="small muted">AI önerisi</span>
+            <b>{t.ai.suggestedLikelihood ?? '–'} × {t.ai.suggestedImpact ?? '–'}</b>
+            <span className="small muted">hesaba girmez</span>
+          </div>
+          <div className="value">
+            <span className="small muted">Uzman</span>
+            <b>{t.expert.score != null ? `${t.expert.likelihood ?? sys?.likelihood ?? '–'} × ${t.expert.impact ?? sys?.impact ?? '–'} = ${t.expert.score}` : '–'}</b>
+            <span className="small muted">{overridden ? 'sistem değerinin yerine geçer' : 'girilmedi'}</span>
+          </div>
         </div>
-      )}
-
-      <div className="stack soft-box" style={{ gap: 4 }}>
-        <div className="row between">
-          <strong className="small">Hedefin dokümandaki dayanağı</strong>
-          <span className={t.evidence.documented ? 'pill green' : 'pill orange'}>{t.evidence.documented ? 'Dokümanda' : 'Varsayım'}</span>
-        </div>
-        {t.evidence.quote
-          ? <>
-              <span className="small">“{t.evidence.quote}”</span>
-              <span className="small muted">{[t.evidence.document, t.evidence.section].filter(Boolean).join(' · ')}</span>
-              {!t.evidence.documented && <span className="small muted">Alıntı dokümanda bulunamadı; doğrulayın.</span>}
-            </>
-          : <span className="small muted">Bu hedef için doküman alıntısı yok.</span>}
-        <span className="small muted">Alıntı, hedef öğenin dokümanda geçtiğini gösterir; tehdidin kendisini kanıtlamaz.</span>
-      </div>
-
-      <div className="stack soft-box" style={{ gap: 6 }}>
-        <strong className="small">Üç ayrı değer</strong>
-        {t.riskSummary && <span className="small">{t.riskSummary}</span>}
-        <table className="tbl">
-          <thead><tr><th /><th>Olasılık</th><th>Etki</th><th>Skor</th></tr></thead>
-          <tbody>
-            <tr><td className="small">AI önerisi</td><td>{t.ai.suggestedLikelihood ?? '–'}</td><td>{t.ai.suggestedImpact ?? '–'}</td><td className="muted small">hesaba girmez</td></tr>
-            <tr><td className="small">Sistem (metodoloji)</td><td>{sys?.likelihood ?? '–'}</td><td>{sys?.impact ?? '–'}</td><td>{sys?.score ?? '–'} {sys && <span className={levelClass(sys.level)}>{LEVEL_LABEL[sys.level]}</span>}</td></tr>
-            <tr><td className="small">Uzman</td><td>{t.expert.likelihood ?? '–'}</td><td>{t.expert.impact ?? '–'}</td><td>{t.expert.score ?? '–'}</td></tr>
-          </tbody>
-        </table>
-        {t.ai.riskRationale && <span className="small muted">AI gerekçesi: {t.ai.riskRationale}</span>}
         {sys && (
           <details>
             <summary className="small">Risk hesabının izi ({sys.trace.length} ayarlama · başlangıç {sys.baselineLikelihood}×{sys.baselineImpact}, {sys.baselineSource === 'THREAT_RULE' ? 'kural varsayılanı' : 'STRIDE varsayılanı'})</summary>
@@ -303,6 +307,21 @@ function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyCh
         )}
       </div>
 
+      <figure className="quote">
+        <figcaption className="row between">
+          <strong className="small">Hedefin dokümandaki dayanağı</strong>
+          <span className={t.evidence.documented ? 'pill green' : 'pill orange'}>{t.evidence.documented ? 'Dokümanda' : 'Varsayım'}</span>
+        </figcaption>
+        {t.evidence.quote
+          ? <>
+              <blockquote>“{t.evidence.quote}”</blockquote>
+              <span className="small muted">{[t.evidence.document, t.evidence.section].filter(Boolean).join(' · ')}</span>
+              {!t.evidence.documented && <span className="small muted">Alıntı dokümanda bulunamadı; doğrulayın.</span>}
+            </>
+          : <span className="small muted">Bu hedef için doküman alıntısı yok.</span>}
+        <span className="small muted">Alıntı, hedef öğenin dokümanda geçtiğini gösterir; tehdidin kendisini kanıtlamaz.</span>
+      </figure>
+
       {editable && (
         <div className="stack" style={{ gap: 6 }}>
           <strong className="small">Uzman risk değerlendirmesi (isteğe bağlı)</strong>
@@ -315,7 +334,14 @@ function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyCh
         </div>
       )}
 
-      <div className="stack" style={{ gap: 6 }}>
+      <div className="tabs">
+        {([['controls', `Kontroller (${mitigations.length})`], ['ai', 'AI analizi'], ['sources', `Kaynaklar ve notlar (${noteCount})`]] as const).map(([id, label]) => (
+          <button key={id} type="button" className={'tab' + (panel === id ? ' active' : '')} aria-pressed={panel === id} onClick={() => setPanel(id)}>{label}</button>
+        ))}
+      </div>
+
+      {panel === 'controls' && (
+        <div className="stack" style={{ gap: 6 }}>
         <strong className="small">Önerilen kontroller</strong>
         {mitigations.length === 0 && <span className="small muted">Önlem önerisi yok.</span>}
         {mitigations.map((m, idx) => (
@@ -336,10 +362,28 @@ function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyCh
           </div>
         ))}
         {editable && <button className="btn small" onClick={() => setMitigations([...mitigations, { title: '', description: '', sourceIds: [], origin: 'EXPERT' }])}>+ Kontrol ekle</button>}
-      </div>
+        </div>
+      )}
 
-      {t.sources.length > 0 && (
-        <details>
+      {panel === 'ai' && (
+        <div className="stack">
+        {t.ai.attackScenario && <div><strong>Saldırı senaryosu (AI):</strong> {t.ai.attackScenario}</div>}
+        {t.ai.assumptions?.length > 0 && (
+        <div className="small">
+          <strong>AI varsayımları (doğrulayın):</strong>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{t.ai.assumptions.map((a, idx) => <li key={idx}>{a}</li>)}</ul>
+        </div>
+      )}
+
+          {t.ai.riskRationale && <div><strong>AI risk gerekçesi:</strong> {t.ai.riskRationale}</div>}
+          {!t.ai.attackScenario && !t.ai.riskRationale && !t.ai.assumptions?.length && <span className="muted">AI açıklaması yok.</span>}
+        </div>
+      )}
+
+      {panel === 'sources' && (
+        <div className="stack">
+        {t.sources.length > 0 && (
+        <details open>
           <summary className="small">Kaynaklar ({t.sources.length})</summary>
           {t.sources.map((s) => (
             <div key={s.id} className="small" style={{ marginTop: 4 }}>
@@ -349,11 +393,15 @@ function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyCh
           ))}
         </details>
       )}
-      {t.issues.length > 0 && (
-        <details>
+          {t.issues.length > 0 && (
+        <details open>
           <summary className="small">Doğrulama notları ({t.issues.length})</summary>
           {t.issues.map((iss, idx) => <div key={idx} className="small" style={{ marginTop: 4 }}><span className="mono">{iss.code}</span> – {iss.message}</div>)}
         </details>
+      )}
+
+          {noteCount === 0 && <span className="muted">Kaynak veya doğrulama notu yok.</span>}
+        </div>
       )}
 
       {editable && (
@@ -370,7 +418,7 @@ function ThreatDetail({ threat: t, editable, error, onUpdate, onSaved, onDirtyCh
         </>
       )}
       {t.expert.decidedBy && <div className="small muted">{t.decision === 'PENDING' ? 'Son düzenleme' : 'Son karar'}: {t.expert.decidedBy} · {t.expert.decidedAt && new Date(t.expert.decidedAt).toLocaleString('tr-TR')}</div>}
-    </aside>
+    </article>
   );
 }
 

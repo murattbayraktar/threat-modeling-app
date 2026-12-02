@@ -82,7 +82,7 @@ export default function BrowserLlmPanel({ reviewId, onChanged }: { reviewId: str
   }
 
   return (
-    <div className="card stack" style={{ borderColor: 'var(--brand-line)', borderLeft: '3px solid var(--brand)' }}>
+    <div className="card stack" style={{ borderColor: 'var(--action-line)', borderLeft: '3px solid var(--action)' }}>
       <div className="row between">
         <h2 style={{ margin: 0 }}>Tarayıcı LLM görevi</h2>
         <span className="pill purple">WebLLM · WebGPU</span>
@@ -121,7 +121,7 @@ export default function BrowserLlmPanel({ reviewId, onChanged }: { reviewId: str
       {progress && (
         <div className="stack" style={{ gap: 4 }}>
           <div className="pbar" style={{ height: 6, background: 'var(--line)', borderRadius: 3 }}>
-            <div style={{ width: `${Math.round(progress.ratio * 100)}%`, height: 6, background: 'var(--brand)', borderRadius: 3 }} />
+            <div style={{ width: `${Math.round(progress.ratio * 100)}%`, height: 6, background: 'var(--action)', borderRadius: 3 }} />
           </div>
           <span className="small muted">{progress.text}</span>
         </div>

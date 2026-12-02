@@ -37,6 +37,8 @@ export default function ReportView({ review, version, onChanged }: { review: Rev
     a.click();
   }
 
+  const SECTIONS = [['ozet', 'Yönetici özeti'], ['risk', 'Risk görünümü'], ['aksiyon', 'Aksiyon planı'], ['tehditler', 'Tehdit listesi'], ['ekler', 'Ekler ve iz']];
+
   return (
     <div className="stack">
       <div className="row no-print">
@@ -47,6 +49,12 @@ export default function ReportView({ review, version, onChanged }: { review: Rev
         {!completed && <span className="notice warn small">Ön rapor: uzman incelemesi henüz tamamlanmadı.</span>}
       </div>
 
+      <div className="side-layout">
+        <nav className="toc" aria-label="Rapor içindekiler">
+          {SECTIONS.map(([id, label], i) => <a key={id} href={`#${id}`}>{i + 1} · {label}</a>)}
+        </nav>
+        <div className="content">
+          <section id="ozet" className="stack">
       <section className="card stack">
         <div className="row between">
           <div className="stack" style={{ gap: 4 }}>
@@ -61,19 +69,16 @@ export default function ReportView({ review, version, onChanged }: { review: Rev
             <div key={d} className="stat"><span className="muted small">{DECISION_LABEL[d]}</span><span className="v">{report.decisions[d] ?? 0}</span></div>
           ))}
         </div>
+        <div className="levels">
+          {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((l) => (
+            <div key={l} className={'level ' + l}><b>{report.levelDistribution[l] ?? 0}</b>{LEVEL_LABEL[l]}</div>
+          ))}
+        </div>
         <div className="notice info small">{report.disclaimer}</div>
       </section>
 
-      {model && (
-        <section className="card stack">
-          <div className="stack" style={{ gap: 2 }}>
-            <h2 style={{ margin: 0 }}>Mimari diyagram ve tehdit yoğunluğu</h2>
-            <span className="small muted">Kırmızı rozetler, bileşen veya akış başına reddedilmemiş tehdit sayısını gösterir.</span>
-          </div>
-          <ArchitectureDiagram model={model} badges={badges} />
-        </section>
-      )}
-
+          </section>
+          <section id="risk" className="stack">
       <div className="split">
         <section className="grow card stack">
           <h2>STRIDE dağılımı</h2>
@@ -93,10 +98,34 @@ export default function ReportView({ review, version, onChanged }: { review: Rev
         <section className="side-panel card stack">
           <h2>Risk matrisi</h2>
           <RiskMatrix matrix={report.riskMatrix} />
-          <div className="row" style={{ gap: 4 }}>{Object.entries(report.levelDistribution).map(([l, v]) => <span key={l} className={levelClass(l)}>{v} {LEVEL_LABEL[l]?.toLowerCase()}</span>)}</div>
         </section>
       </div>
 
+          </section>
+          <section id="aksiyon" className="stack">
+      <section className="card flush">
+        <div className="card-head"><h2 style={{ margin: 0 }}>Aksiyon planı</h2><span className="muted small">Kabul edilen tehditlerin kontrolleri</span></div>
+        <div className="scroll-x">
+          <table className="tbl">
+            <thead><tr><th>Tehdit</th><th>Risk</th><th>Kontrol</th><th>Kaynak</th><th>Öneren</th></tr></thead>
+            <tbody>
+              {report.actionPlan.length === 0 && <tr><td colSpan={5} className="muted">Kabul edilmiş tehdit yok.</td></tr>}
+              {report.actionPlan.map((a, idx) => (
+                <tr key={idx}>
+                  <td><span className="muted">{a.threatCode}</span> {a.threatTitle}</td>
+                  <td><span className={levelClass(a.level)}>{LEVEL_LABEL[a.level]}</span></td>
+                  <td><strong>{a.mitigationTitle}</strong><div className="small muted">{a.mitigationDescription}</div></td>
+                  <td>{a.sourceIds.join(', ') || '–'}</td>
+                  <td className="small">{a.origin === 'AI' ? 'AI' : 'Uzman'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+          </section>
+          <section id="tehditler" className="stack">
       <section className="card flush">
         <div className="card-head"><h2 style={{ margin: 0 }}>Tehdit listesi ({report.threats.length})</h2><span className="muted small">Kritik ve yüksek: {report.criticalThreats.length} · reddedilen, yanlış pozitif ve uygulanmaz olanlar hariç</span></div>
         <div className="scroll-x">
@@ -119,26 +148,17 @@ export default function ReportView({ review, version, onChanged }: { review: Rev
         </div>
       </section>
 
-      <section className="card flush">
-        <div className="card-head"><h2 style={{ margin: 0 }}>Aksiyon planı</h2><span className="muted small">Kabul edilen tehditlerin kontrolleri</span></div>
-        <div className="scroll-x">
-          <table className="tbl">
-            <thead><tr><th>Tehdit</th><th>Risk</th><th>Kontrol</th><th>Kaynak</th><th>Öneren</th></tr></thead>
-            <tbody>
-              {report.actionPlan.length === 0 && <tr><td colSpan={5} className="muted">Kabul edilmiş tehdit yok.</td></tr>}
-              {report.actionPlan.map((a, idx) => (
-                <tr key={idx}>
-                  <td><span className="muted">{a.threatCode}</span> {a.threatTitle}</td>
-                  <td><span className={levelClass(a.level)}>{LEVEL_LABEL[a.level]}</span></td>
-                  <td><strong>{a.mitigationTitle}</strong><div className="small muted">{a.mitigationDescription}</div></td>
-                  <td>{a.sourceIds.join(', ') || '–'}</td>
-                  <td className="small">{a.origin === 'AI' ? 'AI' : 'Uzman'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+          </section>
+          <section id="ekler" className="stack">
+      {model && (
+        <section className="card stack">
+          <div className="stack" style={{ gap: 2 }}>
+            <h2 style={{ margin: 0 }}>Mimari diyagram ve tehdit yoğunluğu</h2>
+            <span className="small muted">Koyu rozetler, bileşen veya akış başına reddedilmemiş tehdit sayısını gösterir.</span>
+          </div>
+          <ArchitectureDiagram model={model} badges={badges} />
+        </section>
+      )}
 
       <div className="split">
         <section className="grow card stack">
@@ -184,6 +204,9 @@ export default function ReportView({ review, version, onChanged }: { review: Rev
           </div>
         ))}
       </section>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
