@@ -34,6 +34,8 @@ Arayüz bu adımları dört aşamada (Doküman, Mimari model, Tehdit analizi, İ
 her adım ve hangi adımda beklendiği (analist / LLM) açılır.
 Her LLM çağrısından sonra deterministik bir doğrulama, her doğrulamadan sonra bir analist onayı vardır.
 
+Akışın örnek girdi ve çıktılarla anlatımı arayüzde **Nasıl çalışır?** sayfasındadır (`/how-it-works`).
+
 ## Hızlı başlangıç
 
 Gereksinimler: JDK 21, Maven 3.9+, Node 20+.

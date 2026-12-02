@@ -484,3 +484,11 @@ th[aria-sort] .th-sort span { color: var(--action); }
 @media (max-width: 520px) { .effect-row { grid-template-columns: 70px minmax(0, 1fr) 80px; } }
 .level-row { display: grid; grid-template-columns: 90px 60px 100px; gap: 8px; align-items: center; }
 .matrix .cell.level { flex-direction: row; padding: 0; }
+
+/* Nasıl çalışır: girdi → çıktı kutuları */
+.io { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.io-arrow { align-self: center; font-size: 24px; color: var(--action); }
+.io-box { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.io-box figcaption { font-size: 13px; font-weight: 600; color: var(--muted); }
+.io-box pre { flex: 1; margin: 0; padding: 12px; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.6; }
+@media (max-width: 1000px) { .io { grid-template-columns: minmax(0, 1fr); } .io-arrow { justify-self: center; transform: rotate(90deg); } }

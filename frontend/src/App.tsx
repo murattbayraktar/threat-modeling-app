@@ -11,6 +11,7 @@ import BankReviews from './pages/BankReviews';
 import RulesView from './pages/RulesView';
 import MetricsView from './pages/MetricsView';
 import Playground from './pages/Playground';
+import HowItWorks from './pages/HowItWorks';
 import SystemSettingsPage from './pages/SystemSettingsPage';
 import { setWebLlmConfigUrl } from './lib/webllm';
 import { useUnsavedGuard } from './lib/unsaved';
@@ -21,6 +22,7 @@ const MENU_KEY = 'tm-menu-collapsed';
 const PAGE_TITLES: Record<string, string> = {
   '/': 'İncelemeler',
   '/new': 'Yeni inceleme',
+  '/how-it-works': 'Nasıl çalışır?',
   '/knowledge': 'Bilgi tabanı (RAG)',
   '/knowledge/bank': "Banka geçmiş review'ları",
   '/rules': 'Kurallar ve risk',
@@ -110,6 +112,7 @@ export default function App() {
           <NavItem to="/knowledge" icon="book">Bilgi tabanı</NavItem>
           <NavItem to="/rules" icon="rules">Kurallar ve risk</NavItem>
           <NavItem to="/metrics" icon="chart">İzleme metrikleri</NavItem>
+          <NavItem to="/how-it-works" icon="help">Nasıl çalışır?</NavItem>
           <div className="nav-group">Yönetim</div>
           <NavItem to="/playground" icon="flask">Test ekranı (OCR/LLM)</NavItem>
           <NavItem to="/settings" icon="settings">Sistem parametreleri</NavItem>
@@ -144,6 +147,7 @@ export default function App() {
             <Route path="/knowledge/bank" element={<BankReviews />} />
             <Route path="/rules" element={<RulesView />} />
             <Route path="/metrics" element={<MetricsView />} />
+            <Route path="/how-it-works" element={<HowItWorks />} />
             <Route path="/playground" element={<Playground />} />
             <Route path="/settings" element={<SystemSettingsPage />} />
           </Routes>
@@ -158,6 +162,7 @@ const ICONS: Record<string, JSX.Element> = {
   book: <><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 19V5" /><path d="M9 7h6" /></>,
   rules: <><path d="M5 4h14v16H5z" /><path d="M9 9l2 2 4-4M9 15h6" /></>,
   chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
+  help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 17h.01" /></>,
   flask: <><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /><path d="M8 15h8" /></>,
   settings: <><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>,
 };
