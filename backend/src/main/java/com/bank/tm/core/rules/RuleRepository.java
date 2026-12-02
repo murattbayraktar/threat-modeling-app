@@ -7,22 +7,35 @@ import com.bank.tm.core.risk.RiskMethodology;
 import com.bank.tm.core.risk.RiskRule;
 import com.bank.tm.core.util.Json;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * Kural dosyalarını (datasets/rules) yükler ve doğrular. Dosyalar değiştirildiğinde {@link #reload()} ile uygulama
+ * Kural dosyalarını (datasets/rules; ekrandan değiştirilmişse kalıcı veri dizinindeki kopyayı) yükler ve doğrular. Dosyalar değiştirildiğinde {@link #reload()} ile uygulama
  * yeniden başlatılmadan güncellenir. Hatalı bir dosya yüklenmez; önceki geçerli kurallar kullanılmaya devam eder.
  */
 public class RuleRepository {
 
+    public static final String THREATS = "threat-rules.json";
+    public static final String RISKS = "risk-rules.json";
+    public static final String METHODOLOGY = "risk-methodology.json";
+
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
+
     private final Path rulesDir;
+    private final Path overrideDir;
     private final ConditionParser parser;
     private final ConditionEvaluator evaluator;
 
@@ -33,24 +46,98 @@ public class RuleRepository {
     }
 
     public RuleRepository(Path rulesDir, OperatorRegistry operators) {
+        this(rulesDir, null, operators);
+    }
+
+    /** overrideDir: ekrandan yapılan değişikliklerin yazıldığı kalıcı dizin; buradaki dosya varsayılanın yerine geçer. */
+    public RuleRepository(Path rulesDir, Path overrideDir, OperatorRegistry operators) {
         this.rulesDir = rulesDir;
+        this.overrideDir = overrideDir;
         this.parser = new ConditionParser(operators);
         this.evaluator = new ConditionEvaluator(operators);
         reload();
     }
 
     public synchronized void reload() {
+        snapshot = build(document(THREATS), document(RISKS), document(METHODOLOGY));
+    }
+
+    /** Dosyanın geçerli hali: ekrandan değiştirildiyse kalıcı dizindeki, aksi halde varsayılan. */
+    public synchronized ObjectNode document(String name) {
+        Path file = customized(name) ? overrideDir.resolve(name) : rulesDir.resolve(name);
         try {
-            JsonNode threats = Json.MAPPER.readTree(Files.readString(rulesDir.resolve("threat-rules.json")));
-            JsonNode risk = Json.MAPPER.readTree(Files.readString(rulesDir.resolve("risk-rules.json")));
-            RiskMethodology methodology = Json.MAPPER.readValue(
-                    Files.readString(rulesDir.resolve("risk-methodology.json")), RiskMethodology.class);
-            validateMethodology(methodology);
-            snapshot = new Snapshot(threats.path("version").asText("?"), parseThreatRules(threats),
-                    risk.path("version").asText("?"), parseRiskRules(risk), methodology);
+            if (Json.MAPPER.readTree(Files.readString(file)) instanceof ObjectNode o) return o;
+            throw new IllegalStateException("Kural dosyası bir nesne içermeli: " + file);
         } catch (IOException e) {
-            throw new IllegalStateException("Kural dosyaları okunamadı: " + rulesDir + " – " + e.getMessage(), e);
+            throw new IllegalStateException("Kural dosyaları okunamadı: " + file + " – " + e.getMessage(), e);
         }
+    }
+
+    public boolean customized(String name) {
+        return overrideDir != null && Files.exists(overrideDir.resolve(name));
+    }
+
+    /**
+     * Verilen dosyaları kalıcı dizine yazar. Önce tamamı doğrulanır; hata varsa hiçbir dosya değişmez.
+     * Yazılmadan önceki halleri {@code history/} altında saklanır.
+     */
+    public synchronized void save(Map<String, ObjectNode> changes, String user) {
+        requireWritable();
+        Snapshot next = build(changes.getOrDefault(THREATS, document(THREATS)),
+                changes.getOrDefault(RISKS, document(RISKS)),
+                changes.getOrDefault(METHODOLOGY, document(METHODOLOGY)));
+        try {
+            Files.createDirectories(overrideDir);
+            for (var c : changes.entrySet()) {
+                backup(c.getKey(), user, "kaydet");
+                Path tmp = overrideDir.resolve(c.getKey() + ".tmp");
+                Files.writeString(tmp, Json.pretty(c.getValue()));
+                Files.move(tmp, overrideDir.resolve(c.getKey()), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Kurallar kaydedilemedi: " + e.getMessage(), e);
+        }
+        snapshot = next;
+    }
+
+    /** Ekrandan yapılan değişiklikleri kaldırıp uygulamayla gelen varsayılan dosyaya döner. */
+    public synchronized void reset(String name, String user) {
+        requireWritable();
+        if (!customized(name)) return;
+        try {
+            backup(name, user, "varsayilana-don");
+            Files.delete(overrideDir.resolve(name));
+        } catch (IOException e) {
+            throw new IllegalStateException("Varsayılana dönülemedi: " + e.getMessage(), e);
+        }
+        reload();
+    }
+
+    private void requireWritable() {
+        if (overrideDir == null) throw new IllegalStateException("Bu ortamda kural düzenleme tanımlı değil");
+    }
+
+    private void backup(String name, String user, String action) throws IOException {
+        Path history = overrideDir.resolve("history");
+        Files.createDirectories(history);
+        String stamp = LocalDateTime.now().format(STAMP);
+        ObjectNode before = document(name);
+        Files.writeString(history.resolve(stamp + "-" + name), Json.pretty(before));
+        Files.writeString(history.resolve("changes.log"),
+                stamp + "\t" + user.replaceAll("\\s+", " ") + "\t" + action + "\t" + name + "\n",
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+    }
+
+    private Snapshot build(JsonNode threats, JsonNode risk, JsonNode methodologyNode) {
+        RiskMethodology methodology;
+        try {
+            methodology = Json.MAPPER.treeToValue(methodologyNode, RiskMethodology.class);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("risk-methodology okunamadı: " + e.getMessage(), e);
+        }
+        validateMethodology(methodology);
+        return new Snapshot(threats.path("version").asText("?"), parseThreatRules(threats),
+                risk.path("version").asText("?"), parseRiskRules(risk), methodology);
     }
 
     public List<ThreatRule> threatRules() { return snapshot.threatRules(); }

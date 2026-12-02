@@ -9,15 +9,11 @@ import com.bank.tm.core.model.Stride;
 import com.bank.tm.core.model.Zone;
 import com.bank.tm.core.service.SampleLibrary;
 import com.bank.tm.core.service.TmCore;
-import com.bank.tm.core.util.Json;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -89,26 +85,6 @@ public class MetaController {
     @GetMapping("/metrics")
     public Map<String, Object> metrics() {
         return core.metrics.compute();
-    }
-
-    /** Kural dosyaları (salt okunur görünüm) ve kullanılabilir operatörler. */
-    @GetMapping("/rules")
-    public Map<String, Object> rules() throws IOException {
-        Map<String, Object> m = new LinkedHashMap<>();
-        var dir = core.rules.rulesDir();
-        m.put("threatRules", Json.tree(Files.readString(dir.resolve("threat-rules.json"))));
-        m.put("riskRules", Json.tree(Files.readString(dir.resolve("risk-rules.json"))));
-        m.put("methodology", Json.tree(Files.readString(dir.resolve("risk-methodology.json"))));
-        m.put("operators", core.operators.names());
-        m.put("loaded", Map.of("threatRules", core.rules.threatRules().size(), "riskRules", core.rules.riskRules().size()));
-        return m;
-    }
-
-    /** Kural dosyaları değiştirildikten sonra yeniden yükler; hatalıysa önceki kurallar geçerli kalır. */
-    @PostMapping("/rules/reload")
-    public Map<String, Object> reload() throws IOException {
-        core.rules.reload();
-        return rules();
     }
 
     private static List<String> names(Enum<?>[] values) {

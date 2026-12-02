@@ -78,7 +78,8 @@ public class CoreConfig {
         return TmCore.create(new TmCore.Config(Path.of(props.datasetsDir()).toAbsolutePath().normalize(),
                 data.resolve("uploads").toAbsolutePath(), store, null, null, pipelineExecutor, settings,
                 l.maxAttempts(), List.of(new PdfBoxParser()), extraOperators.orderedStream().toList(),
-                codeRiskRules.orderedStream().toList(), initial, cipher, policy, data.resolve("knowledge").toAbsolutePath()));
+                codeRiskRules.orderedStream().toList(), initial, cipher, policy, data.resolve("knowledge").toAbsolutePath(),
+                data.resolve("rules").toAbsolutePath()));
     }
 
     private static boolean notBlank(String s) {
