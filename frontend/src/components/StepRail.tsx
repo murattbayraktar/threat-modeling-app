@@ -31,6 +31,7 @@ export default function StepRail({ steps, selected, onSelect }: { steps: StepVie
               {pausedHere && <span className="rail-pause" aria-label="Onay bekliyor">❚❚</span>}
             </span>
             <span className="rail-label">{def.label}</span>
+            {(status === 'RUNNING' || status === 'WAITING_LLM') && step && <span className="rail-sub">{step.label}</span>}
           </button>
         );
       })}
