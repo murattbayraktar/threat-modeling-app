@@ -1,67 +1,156 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
-import type { KnowledgeChunk, ThreatCandidate } from '../api/types';
-import { SOURCE_LABEL, STRIDE_LABEL } from '../lib/labels';
+import type { Component, DataFlow, KnowledgeChunk, SystemModel, ThreatCandidate } from '../api/types';
+import { AUTH_LABEL, COMPONENT_TYPE_LABEL, SOURCE_LABEL, STRIDE_LABEL } from '../lib/labels';
 
-/** Kural motorunun ürettiği adaylar ve her aday için RAG ile getirilen kaynaklar (LLM'e giden bağlam). */
+type Hit = { id: string; score: number; lexical: number; vector: number };
+type Retrieval = { mode?: string; perCandidate?: Record<string, Hit[]>; chunks?: Record<string, KnowledgeChunk> };
+type Group = { targetId: string; name: string; candidates: ThreatCandidate[]; sources: Set<string> };
+
+const yesNo = (v: boolean | null | undefined) => (v === true ? 'Evet' : v === false ? 'Hayır' : '–');
+
+/** Eşleşmeyi hangi aramanın bulduğu: anahtar kelime (BM25) ve/veya anlamsal (vektör). */
+function matchedBy(h: Hit): string {
+  const parts = [];
+  if (h.lexical > 0) parts.push('Anahtar kelime');
+  if (h.vector > 0) parts.push('Anlamsal');
+  return parts.join(' · ');
+}
+
+/** Seçili model öğesinin (bileşen veya akış) kısa özeti. */
+function ElementSummary({ group, model }: { group: Group; model: SystemModel | null }) {
+  const comp: Component | undefined = model?.components.find((c) => c.id === group.targetId);
+  const flow: DataFlow | undefined = comp ? undefined : model?.dataFlows.find((f) => f.id === group.targetId);
+  const name = (id: string) => model?.components.find((c) => c.id === id)?.name ?? id;
+  const facts: [string, string][] = comp
+    ? [
+        ['Tür', COMPONENT_TYPE_LABEL[comp.type] ?? comp.type],
+        ['Teknoloji', comp.technology || '–'],
+        ['İnternete açık', yesNo(comp.internetFacing)],
+        ['Kimlik doğrulama', AUTH_LABEL[comp.authentication] ?? (comp.authentication || '–')],
+      ]
+    : flow
+      ? [
+          ['Akış', `${name(flow.source)} → ${name(flow.target)}`],
+          ['Protokol', flow.protocol || '–'],
+          ['Şifreli', yesNo(flow.encrypted)],
+          ['Kimlik doğrulama', AUTH_LABEL[flow.authentication] ?? (flow.authentication || '–')],
+        ]
+      : [];
+  if (facts.length === 0) return null;
+  return (
+    <dl className="el-facts small">
+      {facts.map(([k, v]) => (
+        <div key={k}><dt className="muted">{k}</dt><dd>{v}</dd></div>
+      ))}
+    </dl>
+  );
+}
+
+/** Bilgi adımı: model öğesi (bileşen / akış) bazında gruplanmış kural adayları ve her aday için RAG ile getirilen kaynaklar. */
 export default function CandidatesPanel({ reviewId, version }: { reviewId: string; version: number }) {
   const [candidates, setCandidates] = useState<ThreatCandidate[]>([]);
-  const [retrieval, setRetrieval] = useState<{ mode?: string; perCandidate?: Record<string, { id: string; score: number; lexical: number; vector: number }[]>; chunks?: Record<string, KnowledgeChunk> }>({});
-  const [selected, setSelected] = useState<string | null>(null);
+  const [retrieval, setRetrieval] = useState<Retrieval>({});
+  const [model, setModel] = useState<SystemModel | null>(null);
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const [candId, setCandId] = useState<string | null>(null);
 
   useEffect(() => {
     api.candidates(reviewId).then(setCandidates);
-    api.retrieval(reviewId).then((r) => setRetrieval(r as typeof retrieval));
+    api.retrieval(reviewId).then((r) => setRetrieval(r as Retrieval));
+    api.model(reviewId).then((m) => setModel(m.current?.model ?? null)).catch(() => setModel(null));
   }, [reviewId, version]);
+
+  const per = retrieval.perCandidate ?? {};
+
+  // Model sırası: önce bileşenler, sonra akışlar; modelde olmayan hedefler sona
+  const groups = useMemo<Group[]>(() => {
+    const by = new Map<string, Group>();
+    for (const c of candidates) {
+      let g = by.get(c.targetId);
+      if (!g) by.set(c.targetId, (g = { targetId: c.targetId, name: c.targetName, candidates: [], sources: new Set() }));
+      g.candidates.push(c);
+      (per[c.id] ?? []).forEach((h) => g!.sources.add(h.id));
+    }
+    const order = [...(model?.components ?? []).map((c) => c.id), ...(model?.dataFlows ?? []).map((f) => f.id)];
+    const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
+    return [...by.values()].sort((a, b) => rank(a.targetId) - rank(b.targetId));
+  }, [candidates, per, model]);
+
+  const unique = useMemo(() => new Set(Object.values(per).flatMap((hs) => hs.map((h) => h.id))), [per]);
 
   if (candidates.length === 0) {
     return <div className="card muted">Adaylar, model onaylandıktan sonra kural motoru tarafından üretilir.</div>;
   }
-  const sel = candidates.find((c) => c.id === selected) ?? candidates[0];
-  const hits = retrieval.perCandidate?.[sel.id] ?? [];
+  const group = groups.find((g) => g.targetId === groupId) ?? groups[0];
+  const cand = group.candidates.find((c) => c.id === candId) ?? group.candidates[0];
+  const hits = per[cand.id] ?? [];
+
   return (
-    <div className="split">
-      <div className="grow card flush">
-        <div className="card-head">
-          <h2 style={{ margin: 0 }}>Kural tabanlı aday tehditler ({candidates.length})</h2>
-          <span className="muted small">Arama: {retrieval.mode ?? '–'}</span>
+    <div className="stack">
+      <div className="notice info small">
+        {candidates.length} aday tehdit, {groups.length} model öğesine dağılıyor · {unique.size} farklı kaynak getirildi (arama: {retrieval.mode ?? '–'}).
+        Tehdit üretiminde LLM'e yalnızca bu kaynaklar verilir.
+      </div>
+      <div className="split">
+        <div className="card flush grp-list" role="list" aria-label="Model öğeleri">
+          {groups.map((g) => (
+            <button
+              key={g.targetId}
+              type="button"
+              role="listitem"
+              className="grp-item"
+              aria-current={g === group ? 'true' : undefined}
+              onClick={() => { setGroupId(g.targetId); setCandId(null); }}
+              title={`${g.name}: ${g.candidates.length} aday, ${g.sources.size} kaynak`}
+            >
+              <span className="grp-name">{g.name}</span>
+              <span className="grp-counts"><span className="pill gray" title="Aday sayısı">{g.candidates.length}</span><span className="pill blue" title="Farklı kaynak sayısı">{g.sources.size}</span></span>
+            </button>
+          ))}
+          <div className="grp-legend muted small"><span className="pill gray">aday</span> <span className="pill blue">kaynak</span></div>
         </div>
-        <div className="scroll-x">
-          <table className="tbl">
-            <thead><tr><th>Kural</th><th>STRIDE</th><th>Hedef</th><th>Aday başlık</th><th>Kaynak</th></tr></thead>
-            <tbody>
-              {candidates.map((c) => (
-                <tr key={c.id} className={'clickable' + (c.id === sel.id ? ' selected' : '')} onClick={() => setSelected(c.id)}>
-                  <td className="mono">{c.ruleId}</td>
-                  <td>{STRIDE_LABEL[c.stride]}</td>
-                  <td>{c.targetName}</td>
-                  <td>{c.title}</td>
-                  <td>{retrieval.perCandidate?.[c.id]?.length ?? 0}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+        <div className="grow stack">
+          <div className="card stack">
+            <h2 style={{ margin: 0 }}>{group.name}</h2>
+            <ElementSummary group={group} model={model} />
+            <table className="tbl">
+              <thead><tr><th>Kural</th><th>STRIDE</th><th>Aday başlık</th><th>Kaynak</th></tr></thead>
+              <tbody>
+                {group.candidates.map((c) => (
+                  <tr key={c.id} className={'clickable' + (c.id === cand.id ? ' selected' : '')} onClick={() => setCandId(c.id)}>
+                    <td className="mono">{c.ruleId}</td>
+                    <td>{STRIDE_LABEL[c.stride]}</td>
+                    <td>{c.title}</td>
+                    <td>{per[c.id]?.length ?? 0}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="card stack">
+            <h2 style={{ margin: 0 }}>{cand.title}</h2>
+            <p className="small" style={{ margin: 0 }}>{cand.description}</p>
+            <div className="small muted">Kural {cand.ruleId} · varsayılan olasılık {cand.defaultLikelihood}, etki {cand.defaultImpact}</div>
+            <div className="small"><strong>RAG sorgusu:</strong> {cand.ragQuery}</div>
+            <h3>Getirilen kaynaklar ({hits.length})</h3>
+            {hits.length === 0 && <span className="muted small">Kaynak yok.</span>}
+            {hits.map((h) => {
+              const k = retrieval.chunks?.[h.id];
+              return (
+                <div key={h.id} className="stack" style={{ gap: 2, borderTop: '1px solid var(--line-2)', paddingTop: 8 }}>
+                  <div className="row between"><strong className="small">{h.id}</strong><span className="pill gray">skor {h.score}</span></div>
+                  <span className="small">{k?.title}</span>
+                  <span className="small muted">{SOURCE_LABEL[k?.source ?? ''] ?? k?.source}{matchedBy(h) ? ` · ${matchedBy(h)}` : ''}</span>
+                  {k?.mitigation && <span className="small">Önlem: {k.mitigation}</span>}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
-      <aside className="side-panel card stack">
-        <h2>{sel.title}</h2>
-        <p className="small" style={{ margin: 0 }}>{sel.description}</p>
-        <div className="small muted">Kural {sel.ruleId} · varsayılan olasılık {sel.defaultLikelihood}, etki {sel.defaultImpact}</div>
-        <div className="small"><strong>RAG sorgusu:</strong> {sel.ragQuery}</div>
-        <h3>Getirilen kaynaklar</h3>
-        {hits.length === 0 && <span className="muted small">Kaynak yok.</span>}
-        {hits.map((h) => {
-          const k = retrieval.chunks?.[h.id];
-          return (
-            <div key={h.id} className="stack" style={{ gap: 2, borderTop: '1px solid var(--line-2)', paddingTop: 8 }}>
-              <div className="row between"><strong className="small">{h.id}</strong><span className="pill gray">skor {h.score}</span></div>
-              <span className="small">{k?.title}</span>
-              <span className="small muted">{SOURCE_LABEL[k?.source ?? ''] ?? k?.source}</span>
-              {k?.mitigation && <span className="small">Önlem: {k.mitigation}</span>}
-            </div>
-          );
-        })}
-      </aside>
     </div>
   );
 }
