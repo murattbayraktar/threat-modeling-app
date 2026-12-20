@@ -66,6 +66,8 @@ export interface ReviewDetail extends Omit<ReviewSummary, 'review'> {
   modelApproved: boolean;
   pendingLlmCallId?: string;
   running: boolean;
+  stopped: boolean;
+  llmCallCount: number;
 }
 
 export interface Evidence { documentId: string; section: string; quote: string }
@@ -232,6 +234,7 @@ export interface Meta {
   riskLevels: { id: string; label: string; min: number; max: number }[];
   llm: { serverProvider: string; serverModel: string; defaultMode: LlmMode; browserEnabled: boolean; browserDefaultModel: string; browserModelBaseUrl?: string; browserConfigUrl?: string };
   extraction?: { browserPdfText: boolean; ocrMode: string; ocrLanguages: string; tesseractWorkerPath: string; tesseractCorePath: string; tesseractLangPath: string; sendSourceImages: boolean; maxSourceImages: number };
+  ui?: { showSampleProjects: boolean };
   retrievalMode: string;
   versions: Record<string, string>;
 }
@@ -249,7 +252,7 @@ export interface SystemSettings {
   embedding: { enabled: boolean; baseUrl: string; apiKey: string; model: string };
   browserLlm: { enabled: boolean; defaultModel: string; configUrl: string };
   extraction: { browserPdfText: boolean; ocrMode: string; ocrLanguages: string; tesseractWorkerPath: string; tesseractCorePath: string; tesseractLangPath: string; sendSourceImages: boolean; maxSourceImages: number };
-  pipeline: { defaultLlmMode: LlmMode; temperature: number; modelExtractionMaxCharsServer: number; modelExtractionMaxCharsBrowser: number; threatBatchSizeServer: number; threatBatchSizeBrowser: number; retrievalPerCandidate: number; retrievalMaxPerSource: number };
+  pipeline: { defaultLlmMode: LlmMode; temperature: number; modelExtractionMaxCharsServer: number; modelExtractionMaxCharsBrowser: number; threatBatchSizeServer: number; threatBatchSizeBrowser: number; retrievalPerCandidate: number; retrievalMaxPerSource: number; showSampleProjects: boolean };
 }
 export interface SettingsResponse {
   settings: SystemSettings;

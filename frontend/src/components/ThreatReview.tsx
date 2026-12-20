@@ -7,9 +7,9 @@ import ErrorNotice from './ErrorNotice';
 import PaneResizer, { usePaneWidth } from './PaneResizer';
 
 /** Uzman incelemesi: tehditleri kabul/red/yanlış pozitif olarak işaretleme, risk ve önlem düzenleme. */
-export default function ThreatReview({ detail, version, onChanged }: { detail: ReviewDetail; version: number; onChanged: () => void }) {
+export default function ThreatReview({ detail, version, onChanged, readOnly = false }: { detail: ReviewDetail; version: number; onChanged: () => void; readOnly?: boolean }) {
   const reviewId = detail.review.id;
-  const editable = detail.steps.some((s) => s.stage === 'EXPERT_REVIEW' && s.status === 'WAITING_USER');
+  const editable = !readOnly && detail.steps.some((s) => s.stage === 'EXPERT_REVIEW' && s.status === 'WAITING_USER');
   const [threats, setThreats] = useState<ThreatView[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [filters, setFilters] = useState({ level: '', stride: '', decision: '', q: '' });

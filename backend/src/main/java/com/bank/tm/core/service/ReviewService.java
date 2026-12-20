@@ -177,7 +177,9 @@ public class ReviewService {
                 store.listDocuments(id).stream().map(Views.DocumentView::of).toList(),
                 latest.map(ModelVersion::version).orElse(null), latest.map(ModelVersion::approved).orElse(false),
                 gateway.pendingFor(id).map(LlmCall::id).orElse(null), levels(threats), threats.size(),
-                threats.stream().filter(t -> t.decision() == Decision.PENDING).count(), orchestrator.isRunning(id));
+                threats.stream().filter(t -> t.decision() == Decision.PENDING).count(), orchestrator.isRunning(id),
+                orchestrator.isStopped(id),
+                store.listLlmCalls(id).stream().filter(c -> c.status() != LlmCallStatus.SUPERSEDED).count());
     }
 
     public List<ParsedDocument> parsedDocuments(String id) {
@@ -408,6 +410,28 @@ public class ReviewService {
         store.upsertStep(PipelineStep.pending(id, failed.stage()));
         if (failed.stage().actor() == Stage.Actor.LLM) gateway.supersedeFrom(id, failed.stage());
         audit(id, user, "RETRY", failed.stage().label() + " yeniden deneniyor");
+        orchestrator.trigger(id);
+    }
+
+    /** Akışı durdurur; "devam et" (resume) veya baştan çalıştırma gelene kadar adım başlatılmaz. */
+    public void stop(String id, String user) {
+        review(id);
+        orchestrator.cancel(id);
+        audit(id, user, "STOP", "Akış durduruldu");
+    }
+
+    /** Devam et: durdurulan akışı ilk tamamlanmamış adımdan sürdürür. */
+    public void resume(String id, String user) {
+        review(id);
+        audit(id, user, "RESUME", "Akış devam ettirildi");
+        orchestrator.trigger(id);
+    }
+
+    /** Baştan çalıştır: dokümanlar korunur, ayrıştırmadan itibaren her şey sıfırlanır. */
+    public void restart(String id, String user) {
+        review(id);
+        orchestrator.resetFrom(id, Stage.PARSING);
+        audit(id, user, "RESTART", "Akış baştan çalıştırıldı");
         orchestrator.trigger(id);
     }
 

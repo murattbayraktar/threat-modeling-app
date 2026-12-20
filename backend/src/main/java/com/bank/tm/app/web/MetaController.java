@@ -65,6 +65,7 @@ public class MetaController {
         extraction.put("sendSourceImages", x.sendSourceImages());
         extraction.put("maxSourceImages", x.maxSourceImages());
         m.put("extraction", extraction);
+        m.put("ui", Map.of("showSampleProjects", sys.pipeline().showSampleProjects()));
         m.put("retrievalMode", core.retriever.mode());
         m.put("versions", Map.of("threatRules", core.rules.threatRulesVersion(), "riskRules",
                 core.rules.riskRulesVersion(), "methodology", core.rules.methodology().version()));

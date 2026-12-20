@@ -30,8 +30,10 @@ threat-modeling-app/
 | 11 | Uzman incelemesi | Analist | Kabul / red / yanlış pozitif, risk ve önlem düzenleme |
 | 12 | Rapor | Sistem | Özet, STRIDE dağılımı, risk matrisi, tam tehdit listesi, aksiyon planı, denetim izi; Excel, JSON, yazdırma |
 
-Arayüz bu adımları dört aşamada (Doküman, Mimari model, Tehdit analizi, İnceleme ve rapor) gösterir; "12 adımı göster" ile
-her adım ve hangi adımda beklendiği (analist / LLM) açılır.
+Arayüz bu adımları dokuz tıklanabilir kutuda (Doküman, Sistem modeli, Bilgi, Tehditler, Doğrulama, Risk, Önlemler,
+İnceleme, Rapor) gösterir. Başlamış her kutuya tıklanınca o adımın ayrıntısı (ve içindeki sistem adımları, analist / LLM)
+görülür; akış ilerlese de seçim korunur, "Canlı akışa dön" ile akış izlenir. Üst şeritte süre, LLM çağrı sayısı,
+**Durdur / Devam et** ve **Baştan çalıştır** (dokümanlar korunur, ayrıştırmadan itibaren sıfırlanır) bulunur.
 Her LLM çağrısından sonra deterministik bir doğrulama, her doğrulamadan sonra bir analist onayı vardır.
 
 Akışın örnek girdi ve çıktılarla anlatımı arayüzde **Nasıl çalışır?** sayfasındadır (`/how-it-works`).

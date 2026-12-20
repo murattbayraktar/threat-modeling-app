@@ -367,6 +367,7 @@ export default function SystemSettingsPage() {
                 <input disabled={ro} type="number" min={1} max={10} value={d.pipeline.retrievalMaxPerSource} onChange={(e) => set('pipeline', { retrievalMaxPerSource: +e.target.value })} />
               </Field>
             </div>
+            <Toggle disabled={ro} on={d.pipeline.showSampleProjects} label="Yeni inceleme ekranında örnek projeler panelini göster" onChange={(v) => set('pipeline', { showSampleProjects: v })} />
           </section>
 
           {/* ------------------------------------------------------------ Geçmiş */}

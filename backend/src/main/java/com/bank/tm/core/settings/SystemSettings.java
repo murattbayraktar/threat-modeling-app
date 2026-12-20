@@ -60,7 +60,7 @@ public record SystemSettings(Llm llm, Embedding embedding, BrowserLlm browserLlm
 
     public record Pipeline(String defaultLlmMode, double temperature, int modelExtractionMaxCharsServer,
                            int modelExtractionMaxCharsBrowser, int threatBatchSizeServer, int threatBatchSizeBrowser,
-                           int retrievalPerCandidate, int retrievalMaxPerSource) {
+                           int retrievalPerCandidate, int retrievalMaxPerSource, boolean showSampleProjects) {
     }
 
     public static final String PROVIDER_MOCK = "mock";
@@ -86,7 +86,7 @@ public record SystemSettings(Llm llm, Embedding embedding, BrowserLlm browserLlm
                 new Extraction(true, "BROWSER", "tur+eng", "", "", "", false, 4),
                 new Pipeline(t.defaultLlmMode().name(), t.temperature(), t.modelExtractionMaxCharsServer(),
                         t.modelExtractionMaxCharsBrowser(), t.threatBatchSizeServer(), t.threatBatchSizeBrowser(),
-                        t.retrievalPerCandidate(), t.retrievalMaxPerSource()));
+                        t.retrievalPerCandidate(), t.retrievalMaxPerSource(), false));
     }
 
     public SystemSettings withLlm(Llm l) { return new SystemSettings(l, embedding, browserLlm, extraction, pipeline); }
