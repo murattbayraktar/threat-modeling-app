@@ -13,11 +13,18 @@ export default function KnowledgeSearch() {
   const [tags, setTags] = useState('');
   const [results, setResults] = useState<RetrievedChunk[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [updating, setUpdating] = useState(false);
+  // Güncellemenin sonucu yalnızca bu oturumda butona basıldıktan sonra gösterilir
+  const [updated, setUpdated] = useState<{ note?: string } | null>(null);
 
   useEffect(() => {
     api.knowledgeSources().then(setInfo);
     api.globalSeedStatus().then(setSeed).catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (seed && !seed.running) api.knowledgeSources().then(setInfo).catch(() => undefined);
+  }, [seed?.running]);
 
   // Arka plan yüklemesi sürerken durumu ve sayıları tazele.
   useEffect(() => {
@@ -29,14 +36,37 @@ export default function KnowledgeSearch() {
     return () => clearInterval(t);
   }, [seed?.running]);
 
-  async function startSeed() {
+  /** Tek güncelleme: hazır bilgi dosyaları yeniden okunur, ardından ham açık kaynaklar arka planda taranır. */
+  async function update() {
     setError(null);
+    setUpdated(null);
+    setUpdating(true);
     try {
-      setSeed(await api.globalSeedStart(true));
+      await api.reloadKnowledge();
+      let note: string | undefined;
+      if (seed?.enabled) {
+        try {
+          setSeed(await api.globalSeedStart(true));
+        } catch (e) {
+          // Tarama yetki ister; dosyaların yeniden okunması yine de tamamlanmıştır
+          note = `Açık kaynak taraması başlatılamadı: ${(e as Error).message}`;
+        }
+      }
+      setInfo(await api.knowledgeSources());
+      setUpdated({ note });
     } catch (e) {
-      setError((e as Error).message);
+      setError(`Bilgi tabanı güncellenemedi: ${(e as Error).message}`);
+    } finally {
+      setUpdating(false);
     }
   }
+
+  const busy = updating || !!seed?.running;
+  const status = seed?.running
+    ? `${seed.phase === 'ENRICH' ? 'Zenginleştiriliyor' : 'Açık kaynaklar taranıyor'}: ${seed.message ?? ''} (${seed.done ?? 0}/${seed.total ?? 0})`
+    : updated
+      ? updated.note ?? ['Bilgi tabanı güncel.', seed?.message?.startsWith('Zenginleştirme atlandı') ? seed.message : ''].filter(Boolean).join(' ')
+      : '';
 
   async function search() {
     setError(null);
@@ -55,29 +85,18 @@ export default function KnowledgeSearch() {
       </div>
       <KnowledgeTabs />
       {info && (
-        <div className="card row between">
-          <div className="row">
-            {Object.entries(info.counts).map(([s, n]) => <span key={s} className="pill gray">{SOURCE_LABEL[s] ?? s}: {n}</span>)}
-          </div>
-          <div className="row">
-            <span className="small muted">Arama modu: {info.mode} · {info.total} kayıt</span>
-            <button className="btn small" onClick={() => api.reloadKnowledge().then(() => api.knowledgeSources().then(setInfo))}>Yeniden yükle</button>
-          </div>
-        </div>
-      )}
-      {seed?.enabled && (
-        <div className="card row between">
-          <div className="stack" style={{ gap: 2 }}>
-            <strong>Global açık kaynaklar</strong>
-            <span className="small muted">
-              {seed.running
-                ? `${seed.phase === 'ENRICH' ? 'Zenginleştiriliyor' : 'Yükleniyor'}: ${seed.message ?? ''} (${seed.done ?? 0}/${seed.total ?? 0})`
-                : seed.message || (seed.finishedAt ? 'Son çalıştırma tamamlandı.' : 'Henüz çalıştırılmadı.')}
-              {info?.scopes && ` · Global: ${info.scopes.GLOBAL ?? 0}, Banka: ${info.scopes.BANK ?? 0}`}
+        <div className="stack" style={{ gap: 8 }}>
+          <div className="row between">
+            <span className="muted">
+              <strong>{info.total} kayıt</strong>
+              {info.scopes ? ` · Global ${info.scopes.GLOBAL ?? 0}, Banka ${info.scopes.BANK ?? 0}` : ''} · Arama: {info.mode}
             </span>
-            {seed.errors?.map((m, i) => <span key={i} className="small" style={{ color: 'var(--crit)' }}>{m}</span>)}
+            <button type="button" className="btn small" disabled={busy} onClick={update} title="Bilgi dosyalarını yeniden okur ve açık kaynaklardaki değişiklikleri işler">
+              {busy ? 'Güncelleniyor…' : 'Güncelle'}
+            </button>
           </div>
-          <button className="btn small" disabled={seed.running} onClick={startSeed}>Yeniden tara / zenginleştir</button>
+          <div className="small muted" role="status">{status}</div>
+          {seed?.errors?.map((m, i) => <div key={i} className="notice error small">{m}</div>)}
         </div>
       )}
       <div className="row">
@@ -92,7 +111,7 @@ export default function KnowledgeSearch() {
           {Object.keys(SOURCE_LABEL).map((s) => (
             <label key={s}>
               <input type="checkbox" checked={sources.includes(s)} onChange={(e) => setSources(e.target.checked ? [...sources, s] : sources.filter((x) => x !== s))} />
-              {SOURCE_LABEL[s]}
+              <span>{SOURCE_LABEL[s]}{info ? <span className="muted"> · {(info.counts as Record<string, number>)[s] ?? 0}</span> : null}</span>
             </label>
           ))}
         </fieldset>
