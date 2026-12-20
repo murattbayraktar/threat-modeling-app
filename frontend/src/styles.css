@@ -441,7 +441,7 @@ th[aria-sort] .th-sort span { color: var(--action); }
 .side-layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .side-layout > .toc { flex: 1 1 180px; max-width: 220px; position: sticky; top: 16px; display: flex; flex-direction: column; }
 .toc a { padding: 8px 0; }
-.side-layout > .facets { flex: 1 1 220px; max-width: 280px; margin: 0; gap: 8px; }
+.side-layout > .facets { flex: 1 1 280px; max-width: 300px; margin: 0; gap: 8px; }
 .facets legend { float: left; width: 100%; padding: 0; font-weight: 600; }
 .facets label { display: flex; gap: 12px; align-items: center; min-height: 32px; clear: both; }
 .side-layout > .content { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
