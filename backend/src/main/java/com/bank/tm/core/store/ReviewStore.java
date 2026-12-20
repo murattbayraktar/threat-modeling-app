@@ -29,6 +29,9 @@ public interface ReviewStore {
 
     List<Review> listReviews();
 
+    /** Tüm incelemeleri ve bağlı kayıtları siler (sistem parametreleri kalır). Test amaçlıdır. */
+    void deleteAllReviews();
+
     int nextReviewSequence(int year);
 
     // Dokümanlar

@@ -136,6 +136,14 @@ public class JdbcReviewStore implements ReviewStore {
     }
 
     @Override
+    public synchronized void deleteAllReviews() {
+        for (String t : List.of("threat_event", "threat", "review_artifact", "llm_call", "model_version", "pipeline_step",
+                "review_document", "audit_event", "review", "review_sequence")) {
+            update("DELETE FROM " + t);
+        }
+    }
+
+    @Override
     public List<Review> listReviews() {
         return list("SELECT * FROM review ORDER BY created_at DESC", JdbcReviewStore::review);
     }

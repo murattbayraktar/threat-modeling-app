@@ -15,6 +15,7 @@ import com.bank.tm.core.domain.ThreatEvent;
 import com.bank.tm.core.model.SystemModel;
 import com.bank.tm.core.model.ThreatCandidate;
 import com.bank.tm.core.parsing.ParsedDocument;
+import com.bank.tm.core.rag.DocumentSearch;
 import com.bank.tm.core.service.EvaluationService;
 import com.bank.tm.core.service.ReportBuilder;
 import com.bank.tm.core.service.ReviewService;
@@ -22,6 +23,7 @@ import com.bank.tm.core.service.TmCore;
 import com.bank.tm.core.service.Views;
 import com.bank.tm.core.util.Json;
 import com.fasterxml.jackson.core.type.TypeReference;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -76,6 +78,12 @@ public class ReviewController {
     @GetMapping
     public List<Views.ReviewSummary> list() {
         return reviews.list();
+    }
+
+    /** Test amaçlı: tüm incelemeleri siler. */
+    @DeleteMapping
+    public Map<String, Integer> deleteAll() {
+        return Map.of("deleted", reviews.deleteAll());
     }
 
     private static final Pattern IMAGE_NAME = Pattern.compile("(\\d{1,4})-(\\d{1,4})\\.jpg");
@@ -166,6 +174,11 @@ public class ReviewController {
     @GetMapping("/{id}/candidates")
     public List<ThreatCandidate> candidates(@PathVariable("id") String id) {
         return reviews.candidates(id);
+    }
+
+    @GetMapping("/{id}/passages")
+    public Map<String, List<DocumentSearch.Passage>> passages(@PathVariable("id") String id) {
+        return reviews.documentPassages(id);
     }
 
     @GetMapping("/{id}/retrieval")
