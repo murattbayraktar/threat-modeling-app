@@ -218,6 +218,24 @@ public class ReviewController {
         return Map.of("status", "ok");
     }
 
+    @PostMapping("/{id}/stop")
+    public Map<String, String> stop(@PathVariable("id") String id, @RequestHeader(value = USER, required = false) String user) {
+        reviews.stop(id, CurrentUser.of(user));
+        return Map.of("status", "ok");
+    }
+
+    @PostMapping("/{id}/resume")
+    public Map<String, String> resume(@PathVariable("id") String id, @RequestHeader(value = USER, required = false) String user) {
+        reviews.resume(id, CurrentUser.of(user));
+        return Map.of("status", "ok");
+    }
+
+    @PostMapping("/{id}/restart")
+    public Map<String, String> restart(@PathVariable("id") String id, @RequestHeader(value = USER, required = false) String user) {
+        reviews.restart(id, CurrentUser.of(user));
+        return Map.of("status", "ok");
+    }
+
     @PutMapping("/{id}/llm-mode")
     public Review llmMode(@PathVariable("id") String id, @RequestBody ModeChange body,
                           @RequestHeader(value = USER, required = false) String user) {

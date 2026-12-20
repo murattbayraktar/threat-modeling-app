@@ -126,4 +126,34 @@ class BackToModelWhileRunningTest {
         assertEquals(2, version);
         assertTrue(core.reviews.threats(r.id()).stream().allMatch(t -> t.modelVersion() == version));
     }
+
+    @Test
+    void stopDiscardsRunningStepAndResumeContinues() throws Exception {
+        TmCore core = core();
+        Review r = approvedAndGenerating(core);
+
+        core.reviews.stop(r.id(), "analist");
+        assertTrue(core.reviews.detail(r.id()).stopped());
+        release.countDown();
+        await("akış durmalı", () -> !core.reviews.detail(r.id()).running());
+        assertEquals("PENDING", step(core, r.id(), Stage.THREAT_GENERATION), "Süren adımın sonucu atılmalı");
+
+        core.reviews.resume(r.id(), "analist");
+        assertTrue(!core.reviews.detail(r.id()).stopped());
+        await("uzman incelemesi", () -> status(core, r.id()) == ReviewStatus.IN_EXPERT_REVIEW);
+        assertTrue(core.reviews.detail(r.id()).llmCallCount() > 0);
+    }
+
+    @Test
+    void restartResetsFromParsing() throws Exception {
+        TmCore core = core();
+        Review r = approvedAndGenerating(core);
+        release.countDown();
+        await("uzman incelemesi", () -> status(core, r.id()) == ReviewStatus.IN_EXPERT_REVIEW);
+
+        core.reviews.restart(r.id(), "analist");
+        await("model onayı", () -> status(core, r.id()) == ReviewStatus.WAITING_MODEL_APPROVAL);
+        assertEquals("PENDING", step(core, r.id(), Stage.THREAT_GENERATION));
+        assertEquals(0, core.reviews.detail(r.id()).threats());
+    }
 }

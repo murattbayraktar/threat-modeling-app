@@ -128,6 +128,9 @@ export const api = {
   reopenReview: (id: string) => request<void>('POST', `/api/reviews/${id}/expert-review/reopen`),
 
   retry: (id: string) => request<void>('POST', `/api/reviews/${id}/retry`),
+  stop: (id: string) => request<void>('POST', `/api/reviews/${id}/stop`),
+  resume: (id: string) => request<void>('POST', `/api/reviews/${id}/resume`),
+  restart: (id: string) => request<void>('POST', `/api/reviews/${id}/restart`),
   setLlmMode: (id: string, mode: LlmMode) => request<Review>('PUT', `/api/reviews/${id}/llm-mode`, { mode }),
 
   report: (id: string) => request<Report>('GET', `/api/reviews/${id}/report`),

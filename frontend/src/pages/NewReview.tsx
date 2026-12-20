@@ -347,7 +347,7 @@ export default function NewReview() {
           ? <button type="button" className="btn primary" onClick={() => setStep(step + 1)}>Devam</button>
           : <button type="button" className="btn primary" disabled={busy} onClick={submit}>{busy ? 'Hazırlanıyor…' : 'İncelemeyi başlat'}</button>}
       </div>
-          {samples.length > 0 && (
+          {meta?.ui?.showSampleProjects === true && samples.length > 0 && (
             <section className="card stack">
               <h2 style={{ margin: 0 }}>Örnek projeler</h2>
               <span className="muted small">Hazır örnek projelerle akışı deneyin. Seçili LLM modu kullanılır.</span>

@@ -42,6 +42,8 @@ public class PipelineOrchestrator {
         /** Her geriye sarmada artar; RunState kilidi altında okunur ve yazılır. */
         long resets;
         Stage lastResetFrom;
+        /** Kullanıcı akışı durdurdu; yeni bir tetikleme (devam et / baştan çalıştır) gelene kadar adım başlatılmaz. */
+        volatile boolean stopped;
     }
 
     private RunState state(String reviewId) {
@@ -66,10 +68,31 @@ public class PipelineOrchestrator {
     /** Akışı (arka planda) ilerletir. */
     public void trigger(String reviewId) {
         RunState st = state(reviewId);
+        st.stopped = false;
         st.requested.set(true);
         if (st.running.compareAndSet(false, true)) {
             executor.execute(() -> loop(reviewId, st));
         }
+    }
+
+    /**
+     * Akışı durdurur. Adım senkron çalıştığı için o an süren adım bitince sonucu atılır ve adım bekliyor durumuna döner.
+     * Bekleyen tarayıcı LLM çağrıları da geçersiz kılınır.
+     */
+    public void cancel(String reviewId) {
+        RunState st = state(reviewId);
+        st.stopped = true;
+        st.requested.set(false);
+        if (!st.running.get()) {
+            Stage current = store.listSteps(reviewId).stream().filter(s -> s.status() != StepStatus.DONE)
+                    .map(PipelineStep::stage).findFirst().orElse(null);
+            if (current != null) gateway.supersedeFrom(reviewId, current);
+        }
+    }
+
+    public boolean isStopped(String reviewId) {
+        RunState st = states.get(reviewId);
+        return st != null && st.stopped;
     }
 
     public boolean isRunning(String reviewId) {
@@ -146,6 +169,7 @@ public class PipelineOrchestrator {
                     refreshStatus(reviewId);
                     return;
                 }
+                if (st.stopped) return;
                 started = step.startedAt() != null ? step.startedAt() : Clock.now();
                 if (step.stage().actor() != Stage.Actor.ANALYST) {
                     store.upsertStep(new PipelineStep(reviewId, step.stage(), StepStatus.RUNNING, "Çalışıyor…",
@@ -165,6 +189,13 @@ public class PipelineOrchestrator {
                     // Adım sürerken akış geriye sarıldı: bu arada yazdıkları geçersiz, güncel durumdan devam et
                     invalidateFrom(reviewId, st.lastResetFrom);
                     continue;
+                }
+                if (st.stopped) {
+                    // Durdurulduysa süren adımın sonucu atılır; adım yeniden başlatılabilir kalır
+                    store.upsertStep(PipelineStep.pending(reviewId, step.stage()));
+                    gateway.supersedeFrom(reviewId, step.stage());
+                    refreshStatus(reviewId);
+                    return;
                 }
                 if (failure != null) {
                     LOG.log(Level.WARNING, "Adım başarısız: " + step.stage() + " / " + reviewId, failure);

@@ -107,7 +107,7 @@ class SettingsServiceTest {
         SystemSettings.Pipeline p = s.pipeline();
         SystemSettings bad = new SystemSettings(s.llm(), s.embedding(), s.browserLlm(), s.extraction(),
                 new SystemSettings.Pipeline(p.defaultLlmMode(), 3.0, p.modelExtractionMaxCharsServer(), p.modelExtractionMaxCharsBrowser(),
-                        0, p.threatBatchSizeBrowser(), p.retrievalPerCandidate(), p.retrievalMaxPerSource()));
+                        0, p.threatBatchSizeBrowser(), p.retrievalPerCandidate(), p.retrievalMaxPerSource(), p.showSampleProjects()));
         IllegalArgumentException e2 = assertThrows(IllegalArgumentException.class, () -> svc.update(bad, "admin"));
         assertTrue(e2.getMessage().contains("Temperature"));
         assertTrue(e2.getMessage().contains("Tehdit grubu boyutu"));
@@ -121,7 +121,7 @@ class SettingsServiceTest {
         SystemSettings.Pipeline p = s.pipeline();
         core.systemSettings.update(new SystemSettings(s.llm(), s.embedding(), s.browserLlm(), s.extraction(),
                 new SystemSettings.Pipeline(p.defaultLlmMode(), 0.2, p.modelExtractionMaxCharsServer(), p.modelExtractionMaxCharsBrowser(),
-                        6, p.threatBatchSizeBrowser(), 3, p.retrievalMaxPerSource())), "admin");
+                        6, p.threatBatchSizeBrowser(), 3, p.retrievalMaxPerSource(), p.showSampleProjects())), "admin");
         assertEquals(6, core.settings().threatBatchSizeServer());
         assertEquals(3, core.settings().retrievalPerCandidate());
     }

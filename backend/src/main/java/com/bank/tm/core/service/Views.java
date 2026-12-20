@@ -52,7 +52,8 @@ public final class Views {
 
     public record ReviewDetail(Review review, List<StepView> steps, List<DocumentView> documents,
                                Integer modelVersion, boolean modelApproved, String pendingLlmCallId,
-                               Map<String, Long> threatLevels, long threats, long pendingDecisions, boolean running) {
+                               Map<String, Long> threatLevels, long threats, long pendingDecisions, boolean running,
+                               boolean stopped, long llmCallCount) {
     }
 
     public record ModelVersionMeta(int version, String source, String createdBy, Instant createdAt, String approvedBy,
