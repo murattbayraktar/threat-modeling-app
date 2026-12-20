@@ -4,7 +4,7 @@
 **Konu:** Akış çubuğundaki "Bilgi" adımının ekranı. Sol listedeki gruplama mantığı ve getirilen kaynakların gösterimi.
 **İncelenen:** `threat-modelling-ceyda/threat-modelling` (Next.js + FastAPI), 3. adım "İlgili bilgi toplandı"
 **Karşılaştırılan:** bu repo, `CandidatesPanel.tsx` ve `Stages.java` içindeki `Retrieval` aşaması
-**Durum:** Öneri 1-4 `feature/uximpv1` dalında uygulandı (20.12.2026, `CandidatesPanel.tsx`). Öneri 5 ve 6 henüz yapılmadı.
+**Durum:** Öneri 1-4 `feature/uximpv1` dalında uygulandı (20.12.2026, `CandidatesPanel.tsx`). Öneri 6'nın yalnızca gösterim kısmı `feature/uximpv2` dalında uygulandı (21.12.2026): `GET /api/reviews/{id}/passages`, `DocumentSearch.java`; sonuç LLM'e verilmiyor. Öneri 5 ve 6'nın prompta verilen kısmı henüz yapılmadı.
 **Bağlam:** Aynı gün, 9 kutulu tıklanabilir adım çubuğu (`StepRail`) `main`'e alındı (merge `87148f5`). Bu inceleme o çubuktaki "Bilgi" kutusunun açtığı ekranla ilgili. Çalışma dalı: `feature/uximpv1`.
 **İlgili belgeler:** `tehdit-modelleme-platformu-karsilastirma.md` (01.12.2026, genel özellik karşılaştırması)
 

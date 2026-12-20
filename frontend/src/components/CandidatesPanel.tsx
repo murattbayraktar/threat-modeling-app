@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
-import type { Component, DataFlow, KnowledgeChunk, SystemModel, ThreatCandidate } from '../api/types';
+import type { Component, DataFlow, DocPassage, KnowledgeChunk, SystemModel, ThreatCandidate } from '../api/types';
 import { AUTH_LABEL, COMPONENT_TYPE_LABEL, SOURCE_LABEL, STRIDE_LABEL } from '../lib/labels';
 
 type Hit = { id: string; score: number; lexical: number; vector: number };
@@ -47,17 +47,39 @@ function ElementSummary({ group, model }: { group: Group; model: SystemModel | n
   );
 }
 
+/** Seçili öğe için dokümanın kendisinden getirilen bölümler. Yalnızca gösterim; LLM'e verilmez. */
+function DocPassages({ items }: { items?: DocPassage[] }) {
+  return (
+    <div className="doc-passages stack" style={{ gap: 6 }}>
+      <h3 style={{ margin: 0 }}>Dokümandan getirilen bölümler</h3>
+      {!items || items.length === 0 ? (
+        <span className="muted small">Bu öğeyle eşleşen doküman bölümü bulunamadı.</span>
+      ) : (
+        items.map((p) => (
+          <div key={`${p.documentKey}#${p.sectionId}`} className="doc-passage">
+            <div className="small muted">{p.fileName}{p.heading ? ` · ${p.heading}` : ''} · skor {p.score}</div>
+            <p className="small" style={{ margin: '2px 0 0' }}>{p.text}</p>
+          </div>
+        ))
+      )}
+      <span className="muted small">Bu bölümler yalnızca bilgi içindir; tehdit üretiminde LLM'e gönderilmez.</span>
+    </div>
+  );
+}
+
 /** Bilgi adımı: model öğesi (bileşen / akış) bazında gruplanmış kural adayları ve her aday için RAG ile getirilen kaynaklar. */
 export default function CandidatesPanel({ reviewId, version }: { reviewId: string; version: number }) {
   const [candidates, setCandidates] = useState<ThreatCandidate[]>([]);
   const [retrieval, setRetrieval] = useState<Retrieval>({});
   const [model, setModel] = useState<SystemModel | null>(null);
+  const [passages, setPassages] = useState<Record<string, DocPassage[]>>({});
   const [groupId, setGroupId] = useState<string | null>(null);
   const [candId, setCandId] = useState<string | null>(null);
 
   useEffect(() => {
     api.candidates(reviewId).then(setCandidates);
     api.retrieval(reviewId).then((r) => setRetrieval(r as Retrieval));
+    api.passages(reviewId).then(setPassages).catch(() => setPassages({}));
     api.model(reviewId).then((m) => setModel(m.current?.model ?? null)).catch(() => setModel(null));
   }, [reviewId, version]);
 
@@ -115,6 +137,7 @@ export default function CandidatesPanel({ reviewId, version }: { reviewId: strin
           <div className="card stack">
             <h2 style={{ margin: 0 }}>{group.name}</h2>
             <ElementSummary group={group} model={model} />
+            <DocPassages items={passages[group.targetId]} />
             <table className="tbl">
               <thead><tr><th>Kural</th><th>STRIDE</th><th>Aday başlık</th><th>Kaynak</th></tr></thead>
               <tbody>

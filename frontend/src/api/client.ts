@@ -1,4 +1,4 @@
-import type {
+import type { DocPassage,
   AuditEvent, Evaluation, LlmCallView, LlmMode, LlmTask, Meta, ModelVersion, ModelView, Report, RetrievedChunk,
   Review, ReviewDetail, ReviewSummary, Sample, SystemModel, ThreatCandidate, ThreatEvent, ThreatView, Mitigation,
   Decision, Stride, KnowledgeChunk, SystemSettings, SettingsResponse, SettingsTestResult, SettingChange, ModelListResponse, KnowledgeInfo, GlobalSeedStatus, BankJob, BankRecord,
@@ -107,6 +107,7 @@ export const api = {
   },
 
   reviews: () => request<ReviewSummary[]>('GET', '/api/reviews'),
+  deleteAllReviews: () => request<{ deleted: number }>('DELETE', '/api/reviews'),
   review: (id: string) => request<ReviewDetail>('GET', `/api/reviews/${id}`),
   createReview: (form: FormData) => request<Review>('POST', '/api/reviews', form),
   createFromSample: (name: string, llmMode: LlmMode, clientTexts?: Record<string, string>) =>
@@ -121,6 +122,7 @@ export const api = {
 
   candidates: (id: string) => request<ThreatCandidate[]>('GET', `/api/reviews/${id}/candidates`),
   retrieval: (id: string) => request<{ mode?: string; perCandidate?: Record<string, { id: string; score: number }[]>; chunks?: Record<string, KnowledgeChunk> }>('GET', `/api/reviews/${id}/retrieval`),
+  passages: (id: string) => request<Record<string, DocPassage[]>>('GET', `/api/reviews/${id}/passages`),
   threats: (id: string) => request<ThreatView[]>('GET', `/api/reviews/${id}/threats`),
   updateThreat: (id: string, threatId: string, u: ThreatUpdate) => request<ThreatView>('PATCH', `/api/reviews/${id}/threats/${threatId}`, u),
   addThreat: (id: string, t: NewThreat) => request<ThreatView>('POST', `/api/reviews/${id}/threats`, t),

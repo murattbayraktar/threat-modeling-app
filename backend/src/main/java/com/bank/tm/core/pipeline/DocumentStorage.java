@@ -18,6 +18,20 @@ public class DocumentStorage {
         this.root = root;
     }
 
+    /** Yüklenen tüm inceleme klasörlerini siler. */
+    public void deleteAll() {
+        if (!Files.isDirectory(root)) return;
+        try (Stream<Path> children = Files.list(root)) {
+            for (Path child : children.toList()) {
+                try (Stream<Path> s = Files.walk(child)) {
+                    s.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     public String save(String reviewId, String docKey, String fileName, byte[] content) {
         try {
             Path dir = root.resolve(reviewId);

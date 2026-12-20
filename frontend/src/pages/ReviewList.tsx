@@ -69,6 +69,23 @@ export default function ReviewList() {
   const [filter, setFilter] = useState<string>('ALL');
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState(readSort);
+  const [clearing, setClearing] = useState(false);
+
+  /** Test amaçlı: tüm incelemeleri, belgeleri ve yüklenen dosyaları kalıcı olarak siler. */
+  async function clearAll() {
+    const n = items?.length ?? 0;
+    if (!window.confirm(`Tüm incelemeler (${n} kayıt), belgeleri, tehditleri ve yüklenen dosyalar kalıcı olarak silinecek. Sistem parametreleri ve bilgi tabanı etkilenmez. Bu işlem geri alınamaz. Devam edilsin mi?`)) return;
+    setClearing(true);
+    try {
+      await api.deleteAllReviews();
+      setItems(await api.reviews());
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setClearing(false);
+    }
+  }
 
   function sortBy(key: SortKey, firstDesc: boolean) {
     const next = { key, desc: sort.key === key ? !sort.desc : firstDesc };
@@ -103,7 +120,13 @@ export default function ReviewList() {
           <h1>İncelemeler</h1>
           <span className="muted">Önce sizden aksiyon bekleyen kayıtlar gösterilir.</span>
         </div>
-        <input type="search" placeholder="Kayıt, proje veya analist ara" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Ara" style={{ width: 320, maxWidth: '100%' }} />
+        <div className="row">
+          <input type="search" placeholder="Kayıt, proje veya analist ara" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Ara" style={{ width: 320, maxWidth: '100%' }} />
+          <button type="button" className="btn" onClick={clearAll} disabled={clearing || !items?.length} title="Test amaçlı: tüm incelemeleri ve detaylarını siler">
+            {clearing ? 'Siliniyor…' : 'Tümünü sil (test)'}
+          </button>
+          <Link to="/new" className="btn primary">+ Yeni inceleme</Link>
+        </div>
       </div>
       {error && (
         <div className="notice error" role="alert">{items === null ? 'Liste alınamadı' : 'Liste güncellenemedi'}: {error} Yeniden deneniyor.</div>

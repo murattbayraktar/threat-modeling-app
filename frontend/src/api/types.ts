@@ -183,6 +183,7 @@ export interface ThreatCandidate {
 }
 
 export interface KnowledgeChunk { id: string; source: string; title: string; text: string; mitigation: string; tags: string[]; reference: string; scope?: string; enrichedAt?: string | null }
+export interface DocPassage { documentKey: string; fileName: string; sectionId: string; heading: string; text: string; score: number }
 export interface RetrievedChunk { chunk: KnowledgeChunk; score: number; lexicalScore: number; vectorScore: number }
 
 export interface LlmTask {

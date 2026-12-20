@@ -28,6 +28,7 @@ import com.bank.tm.core.parsing.ParsedDocument;
 import com.bank.tm.core.pipeline.DocumentStorage;
 import com.bank.tm.core.pipeline.PipelineOrchestrator;
 import com.bank.tm.core.pipeline.Stages;
+import com.bank.tm.core.rag.DocumentSearch;
 import com.bank.tm.core.rag.KnowledgeBase;
 import com.bank.tm.core.risk.RiskEngine;
 import com.bank.tm.core.rules.Facts;
@@ -169,6 +170,15 @@ public class ReviewService {
         }).toList();
     }
 
+    /** Test amaçlı: tüm incelemeleri, belgeleri ve yüklenen dosyaları siler. Sistem parametreleri ve bilgi tabanı kalır. */
+    public int deleteAll() {
+        List<Review> all = store.listReviews();
+        all.forEach(r -> orchestrator.cancel(r.id()));
+        store.deleteAllReviews();
+        storage.deleteAll();
+        return all.size();
+    }
+
     public Views.ReviewDetail detail(String id) {
         Review r = review(id);
         List<ThreatRecord> threats = store.listThreats(id);
@@ -185,6 +195,15 @@ public class ReviewService {
     public List<ParsedDocument> parsedDocuments(String id) {
         review(id);
         return store.listDocuments(id).stream().map(ReviewDocument::parsed).filter(p -> p != null).toList();
+    }
+
+    /** Model öğesi (bileşen/akış) başına dokümandan getirilen bölümler. Yalnızca gösterim içindir; LLM'e verilmez. */
+    public Map<String, List<DocumentSearch.Passage>> documentPassages(String id) {
+        review(id);
+        Optional<ModelVersion> mv = store.approvedModel(id);
+        if (mv.isEmpty()) mv = store.latestModel(id);
+        if (mv.isEmpty()) return Map.of();
+        return DocumentSearch.search(parsedDocuments(id), mv.get().model());
     }
 
     public Views.ModelView model(String id) {

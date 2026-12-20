@@ -44,6 +44,20 @@ public class InMemoryReviewStore implements ReviewStore {
         return reviews.values().stream().sorted(Comparator.comparing(Review::createdAt).reversed()).toList();
     }
 
+    public synchronized void deleteAllReviews() {
+        reviews.clear();
+        documents.clear();
+        steps.clear();
+        models.clear();
+        calls.clear();
+        artifacts.clear();
+        threats.clear();
+        threatEvents.clear();
+        audit.clear();
+        seq = 0;
+    }
+
+    @Override
     public synchronized int nextReviewSequence(int year) { return ++seq; }
 
     public synchronized void insertDocument(ReviewDocument d) { documents.put(d.id(), d); }

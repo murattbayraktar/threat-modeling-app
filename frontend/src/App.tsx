@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { api, currentUser, setCurrentUser } from './api/client';
 import type { Meta } from './api/types';
 import { MetaContext } from './lib/useMeta';
@@ -46,8 +46,6 @@ export default function App() {
   const [menuCollapsed, setMenuCollapsed] = useState(readMenuCollapsed);
   useUnsavedGuard();
   const { pathname } = useLocation();
-  // İnceleme sayfası tam genişlikte açılır; geri dönüş sayfa başlığındaki bağlantıdadır
-  const focused = pathname.startsWith('/reviews/');
 
   useEffect(() => {
     const name = PAGE_TITLES[pathname] ?? (pathname.startsWith('/reviews/') ? 'İnceleme' : null);
@@ -78,7 +76,7 @@ export default function App() {
   return (
     <MetaContext.Provider value={meta}>
       <div className="layout">
-        {!focused && <nav className={'side' + (menuCollapsed ? ' collapsed' : '')} aria-label="Ana menü">
+        <nav className={'side' + (menuCollapsed ? ' collapsed' : '')} aria-label="Ana menü">
           <div className="side-head">
             <button
               type="button"
@@ -92,7 +90,7 @@ export default function App() {
                 <path d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            <div className="brand">
+            <Link to="/" className="brand" title="İncelemeler" aria-label="TM Asistan, incelemeler sayfasına git">
               <span className="brand-mark" aria-hidden="true">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
@@ -103,11 +101,8 @@ export default function App() {
                 <strong>TM Asistan</strong>
                 <span>Threat modeling</span>
               </span>
-            </div>
+            </Link>
           </div>
-          <NavLink to="/new" className="nav-new" title="Yeni inceleme">
-            <span aria-hidden="true">+</span><span className="nav-label">Yeni inceleme</span>
-          </NavLink>
           <NavItem to="/" end icon="list">İncelemeler</NavItem>
           <NavItem to="/knowledge" icon="book">Bilgi tabanı</NavItem>
           <NavItem to="/rules" icon="rules">Kurallar ve risk</NavItem>
@@ -136,7 +131,7 @@ export default function App() {
               />
             </label>
           </div>
-        </nav>}
+        </nav>
         <main className="main">
           {error && <div className="notice error">{error}</div>}
           <Routes>
